@@ -1,0 +1,233 @@
+[
+  {
+    "id": "w_t1_01",
+    "taskType": "TASK_1",
+    "title": "Urban Commute Mode Share (2010–2025)",
+    "category": "Table · Transport Trends",
+    "durationMinutes": 20,
+    "minWords": 150,
+    "instruction": "Summarise the information by selecting and reporting the main features, and make comparisons where relevant.",
+    "promptText": "The table below shows the percentage of weekday adult commuters using four main transport modes in a mid-sized European city in 2010, 2018, and 2025.",
+    "chartSummary": {
+      "unitNote": "Percentage of total weekday adult commuters (%)",
+      "headers": ["Mode", "2010", "2018", "2025"],
+      "rows": [
+        ["Private Car", "52%", "44%", "31%"],
+        ["Metro / Rail", "24%", "29%", "38%"],
+        ["Cycling", "9%", "14%", "21%"],
+        ["Bus", "15%", "13%", "10%"]
+      ]
+    }
+  },
+  {
+    "id": "w_t1_02",
+    "taskType": "TASK_1",
+    "title": "Electricity Generation by Source",
+    "category": "Bar Comparison · Energy",
+    "durationMinutes": 20,
+    "minWords": 150,
+    "instruction": "Summarise the information by selecting and reporting the main features, and make comparisons where relevant.",
+    "promptText": "The data compares electricity generation (in terawatt-hours) across five energy sources in Germany and Spain in 2015 and 2024.",
+    "chartSummary": {
+      "unitNote": "Annual electricity generated (TWh)",
+      "headers": ["Source", "DE 2015", "DE 2024", "ES 2015", "ES 2024"],
+      "rows": [
+        ["Coal & Lignite", "270", "112", "53", "6"],
+        ["Natural Gas", "62", "84", "51", "48"],
+        ["Wind", "80", "142", "49", "68"],
+        ["Solar", "39", "74", "14", "59"],
+        ["Nuclear", "92", "0", "57", "55"]
+      ]
+    }
+  },
+  {
+    "id": "w_t1_03",
+    "taskType": "TASK_1",
+    "title": "Household Water Consumption Breakdown",
+    "category": "Distribution · Utilities",
+    "durationMinutes": 20,
+    "minWords": 150,
+    "instruction": "Summarise the information by selecting and reporting the main features, and make comparisons where relevant.",
+    "promptText": "The breakdown below compares average daily household water consumption per person (in litres) in Melbourne in 2005 and 2024 following smart-meter policies.",
+    "chartSummary": {
+      "unitNote": "Litres per person per day (L/day)",
+      "headers": ["Category", "2005", "2024", "Change"],
+      "rows": [
+        ["Showers & Baths", "68", "46", "-32%"],
+        ["Toilet Flushing", "44", "26", "-41%"],
+        ["Laundry", "38", "24", "-37%"],
+        ["Garden & Outdoor", "56", "22", "-61%"],
+        ["Kitchen & Drinking", "24", "22", "-8%"]
+      ]
+    }
+  },
+  {
+    "id": "w_t1_04",
+    "taskType": "TASK_1",
+    "title": "University Graduates by Field & Gender",
+    "category": "Demographic Table · Education",
+    "durationMinutes": 20,
+    "minWords": 150,
+    "instruction": "Summarise the information by selecting and reporting the main features, and make comparisons where relevant.",
+    "promptText": "The table displays the number of undergraduate degree completions (in thousands) across five disciplines at UK universities in 2024, split by gender.",
+    "chartSummary": {
+      "unitNote": "Graduates (thousands)",
+      "headers": ["Discipline", "Female", "Male", "Total"],
+      "rows": [
+        ["Business & Admin", "48.2", "45.8", "94.0"],
+        ["Health & Medicine", "61.5", "19.5", "81.0"],
+        ["Computer Science", "11.4", "39.6", "51.0"],
+        ["Engineering", "9.8", "34.2", "44.0"],
+        ["Social Sciences", "44.0", "24.0", "68.0"]
+      ]
+    }
+  },
+  {
+    "id": "w_t1_05",
+    "taskType": "TASK_1",
+    "title": "Coffee Bean Value Chain Allocation",
+    "category": "Process & Value Breakdown",
+    "durationMinutes": 20,
+    "minWords": 150,
+    "instruction": "Summarise the information by selecting and reporting the main features, and make comparisons where relevant.",
+    "promptText": "The summary outlines the five sequential stages of specialty coffee production and the share of a $4.50 retail cup retained at each stage.",
+    "chartSummary": {
+      "unitNote": "Retail price share per $4.50 cup",
+      "headers": ["Stage", "Key Activity", "Share"],
+      "rows": [
+        ["1. Farming & Harvest", "Cherry picking, pulping, sun-drying", "11%"],
+        ["2. Milling & Export", "Hulling, grading, port logistics", "8%"],
+        ["3. Ocean Freight", "Container shipping & import clearance", "6%"],
+        ["4. Roasting & Packaging", "Batch roasting, grinding, branding", "27%"],
+        ["5. Café Retail", "Brewing, labour, rent, margin", "48%"]
+      ]
+    }
+  },
+  {
+    "id": "w_t1_06",
+    "taskType": "TASK_1",
+    "title": "Public Library Digital vs Print Loans",
+    "category": "Time Series · Media",
+    "durationMinutes": 20,
+    "minWords": 150,
+    "instruction": "Summarise the information by selecting and reporting the main features, and make comparisons where relevant.",
+    "promptText": "The figures record annual borrowing volumes (in millions of loans) across three formats in Singapore public libraries between 2016 and 2024.",
+    "chartSummary": {
+      "unitNote": "Annual loans (millions)",
+      "headers": ["Format", "2016", "2020", "2024"],
+      "rows": [
+        ["Print Books", "28.4", "17.1", "20.6"],
+        ["eBooks", "3.2", "11.8", "14.9"],
+        ["Audiobooks", "0.9", "4.3", "8.4"]
+      ]
+    }
+  },
+  {
+    "id": "w_t1_07",
+    "taskType": "TASK_1",
+    "title": "Regional Airport Passenger Recovery",
+    "category": "Comparison · Aviation",
+    "durationMinutes": 20,
+    "minWords": 150,
+    "instruction": "Summarise the information by selecting and reporting the main features, and make comparisons where relevant.",
+    "promptText": "The table compares annual passenger throughput (in millions) at four international hub airports in 2019, 2021, and 2024.",
+    "chartSummary": {
+      "unitNote": "Total annual passengers (millions)",
+      "headers": ["Airport", "2019", "2021", "2024"],
+      "rows": [
+        ["Dubai (DXB)", "86.4", "29.1", "92.3"],
+        ["London Heathrow (LHR)", "80.9", "19.4", "83.9"],
+        ["Tokyo Haneda (HND)", "85.5", "26.4", "84.1"],
+        ["Singapore Changi (SIN)", "68.3", "3.1", "67.7"]
+      ]
+    }
+  },
+  {
+    "id": "w_t2_01",
+    "taskType": "TASK_2",
+    "title": "Remote Work & Urban Revitalisation",
+    "category": "Opinion · Work & Cities",
+    "durationMinutes": 40,
+    "minWords": 250,
+    "instruction": "Write at least 250 words. Give reasons for your answer and include any relevant examples from your own knowledge or experience.",
+    "promptText": "Many companies now allow employees to work remotely for most of the week, reducing daily commutes to city centres. Do the advantages of this trend for cities and workers outweigh the disadvantages?",
+    "chartSummary": null
+  },
+  {
+    "id": "w_t2_02",
+    "taskType": "TASK_2",
+    "title": "Public Funding: Preventive Health vs Hospitals",
+    "category": "Discussion · Healthcare",
+    "durationMinutes": 40,
+    "minWords": 250,
+    "instruction": "Write at least 250 words. Give reasons for your answer and include any relevant examples from your own knowledge or experience.",
+    "promptText": "Some policy experts argue that governments should direct the majority of healthcare budgets toward preventive education and active lifestyles rather than treating illness in hospitals. Discuss both views and give your own opinion.",
+    "chartSummary": null
+  },
+  {
+    "id": "w_t2_03",
+    "taskType": "TASK_2",
+    "title": "AI Grading & Assessment in Universities",
+    "category": "Two-Part · Education & Tech",
+    "durationMinutes": 40,
+    "minWords": 250,
+    "instruction": "Write at least 250 words. Give reasons for your answer and include any relevant examples from your own knowledge or experience.",
+    "promptText": "Universities are increasingly integrating automated AI tools into student research and written assignments. Why is this adoption accelerating, and does it enhance or weaken independent critical thinking?",
+    "chartSummary": null
+  },
+  {
+    "id": "w_t2_04",
+    "taskType": "TASK_2",
+    "title": "Congestion Charges & Car-Free City Centres",
+    "category": "Opinion · Environment",
+    "durationMinutes": 40,
+    "minWords": 250,
+    "instruction": "Write at least 250 words. Give reasons for your answer and include any relevant examples from your own knowledge or experience.",
+    "promptText": "The most effective way to reduce urban air pollution and traffic congestion is to ban private petrol vehicles from central districts rather than expanding public transit slowly. To what extent do you agree or disagree?",
+    "chartSummary": null
+  },
+  {
+    "id": "w_t2_05",
+    "taskType": "TASK_2",
+    "title": "Short-Form Video & Youth Attention Spans",
+    "category": "Problem & Solution · Media",
+    "durationMinutes": 40,
+    "minWords": 250,
+    "instruction": "Write at least 250 words. Give reasons for your answer and include any relevant examples from your own knowledge or experience.",
+    "promptText": "Many educators observe that teenagers struggle to focus on long-form reading due to algorithmically curated short-form video platforms. What problems does this create for learning, and what practical measures can schools and families take?",
+    "chartSummary": null
+  },
+  {
+    "id": "w_t2_06",
+    "taskType": "TASK_2",
+    "title": "Preserving Endangered Local Languages",
+    "category": "Discussion · Culture",
+    "durationMinutes": 40,
+    "minWords": 250,
+    "instruction": "Write at least 250 words. Give reasons for your answer and include any relevant examples from your own knowledge or experience.",
+    "promptText": "Some people believe that spending public money to preserve minority languages is inefficient in an era when a few global languages dominate commerce. Others feel every language embodies irreplaceable cultural heritage. Discuss both views and give your opinion.",
+    "chartSummary": null
+  },
+  {
+    "id": "w_t2_07",
+    "taskType": "TASK_2",
+    "title": "Right-to-Repair Laws & Electronic Waste",
+    "category": "Cause & Effect · Sustainability",
+    "durationMinutes": 40,
+    "minWords": 250,
+    "instruction": "Write at least 250 words. Give reasons for your answer and include any relevant examples from your own knowledge or experience.",
+    "promptText": "Consumers replace smartphones and household appliances far more frequently than in the past, generating unprecedented volumes of electronic waste. What are the main causes of this throwaway culture, and how can legislation address it?",
+    "chartSummary": null
+  },
+  {
+    "id": "w_t2_08",
+    "taskType": "TASK_2",
+    "title": "Compulsory Gap Year for Community Service",
+    "category": "Opinion · Society",
+    "durationMinutes": 40,
+    "minWords": 250,
+    "instruction": "Write at least 250 words. Give reasons for your answer and include any relevant examples from your own knowledge or experience.",
+    "promptText": "Some countries encourage young adults to spend a year working in community care or environmental conservation before entering university or full-time employment. Do you think this should be made compulsory for all school leavers?",
+    "chartSummary": null
+  }
+]

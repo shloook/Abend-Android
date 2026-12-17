@@ -1,0 +1,15 @@
+{
+  "name": "bandpilot-grading-worker",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev --local --port 8787",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "typescript": "^5.8.2",
+    "wrangler": "^4.171.1"
+  }
+}

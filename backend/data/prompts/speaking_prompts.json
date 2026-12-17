@@ -1,0 +1,362 @@
+[
+  {
+    "id": "s_01",
+    "title": "Learning a Demanding Skill",
+    "topicTag": "Personal Growth",
+    "part1Questions": [
+      "Do you enjoy learning new practical skills in your free time?",
+      "Is there a skill you tried to learn as a child that you still use today?",
+      "Do you prefer learning from video tutorials or from a teacher in person?"
+    ],
+    "part2CueCard": {
+      "topic": "Describe a skill that took you a long time to learn.",
+      "bullets": [
+        "what the skill was",
+        "why you decided to learn it",
+        "what difficulties you faced during practice",
+        "and explain how mastering or improving this skill has benefited you."
+      ]
+    },
+    "part3Questions": [
+      "Why do many adults lose patience when trying to learn something difficult?",
+      "Should schools prioritise foundational practical skills over memorising facts?",
+      "How has on-demand AI tutoring changed the way people master technical skills?"
+    ]
+  },
+  {
+    "id": "s_02",
+    "title": "Quiet Spaces & Urban Noise",
+    "topicTag": "Cities & Lifestyle",
+    "part1Questions": [
+      "Is the neighbourhood where you currently live generally quiet or lively?",
+      "What kinds of everyday sounds bother you when you are trying to focus?",
+      "Do you like going to parks or libraries to relax?"
+    ],
+    "part2CueCard": {
+      "topic": "Describe a quiet place you like to visit when you want to think or rest.",
+      "bullets": [
+        "where this place is located",
+        "how often you go there",
+        "what you usually do while you are there",
+        "and explain why this place feels peaceful to you."
+      ]
+    },
+    "part3Questions": [
+      "Why is quiet space increasingly scarce in fast-growing cities?",
+      "How does constant urban noise affect people's sleep and mental well-being?",
+      "Should municipal governments enforce stricter acoustic zones in residential areas?"
+    ]
+  },
+  {
+    "id": "s_03",
+    "title": "Memorable Public Events",
+    "topicTag": "Culture & Community",
+    "part1Questions": [
+      "Do you enjoy attending large concerts, festivals, or sports matches?",
+      "What kind of local celebrations are popular in your hometown?",
+      "Do you prefer celebrating special occasions with a big crowd or a few close friends?"
+    ],
+    "part2CueCard": {
+      "topic": "Describe a public event or festival you attended that left a strong impression.",
+      "bullets": [
+        "what the event was and where it took place",
+        "who you went with",
+        "what happened during the event",
+        "and explain why it remains memorable for you."
+      ]
+    },
+    "part3Questions": [
+      "What economic benefits and drawbacks do major cultural festivals bring to host cities?",
+      "Are traditional community celebrations losing meaning among younger generations?",
+      "How important is public funding for free arts and cultural events?"
+    ]
+  },
+  {
+    "id": "s_04",
+    "title": "A Useful Piece of Advice",
+    "topicTag": "Decisions & Mentorship",
+    "part1Questions": [
+      "Who do you usually turn to when you need honest advice?",
+      "Do you find it easy or difficult to ask others for help?",
+      "Have you ever given advice to a friend that turned out well?"
+    ],
+    "part2CueCard": {
+      "topic": "Describe an important piece of advice someone gave you.",
+      "bullets": [
+        "who gave you the advice",
+        "what situation you were facing at the time",
+        "whether you followed the advice immediately",
+        "and explain how that advice shaped your decision."
+      ]
+    },
+    "part3Questions": [
+      "Why do people sometimes ignore good advice even when they asked for it?",
+      "Are older family members still the best source of career guidance in a changing economy?",
+      "How can mentors give critical feedback without discouraging younger colleagues?"
+    ]
+  },
+  {
+    "id": "s_05",
+    "title": "Daily Routines & Morning Habits",
+    "topicTag": "Productivity",
+    "part1Questions": [
+      "What is the first thing you usually do after waking up on weekdays?",
+      "Do you think having a strict daily schedule is helpful or stressful?",
+      "Has your sleep pattern changed compared to five years ago?"
+    ],
+    "part2CueCard": {
+      "topic": "Describe a daily habit you adopted that improved your health or productivity.",
+      "bullets": [
+        "what the habit is",
+        "when and why you started it",
+        "how you kept yourself consistent",
+        "and explain what difference it has made to your day."
+      ]
+    },
+    "part3Questions": [
+      "Why is it so hard for people to maintain healthy routines long term?",
+      "Do flexible working hours make people more disciplined or more distracted?",
+      "How do wearable fitness trackers influence modern attitudes toward sleep and exercise?"
+    ]
+  },
+  {
+    "id": "s_06",
+    "title": "Sustainable Transport Journeys",
+    "topicTag": "Travel & Mobility",
+    "part1Questions": [
+      "How do you usually travel to work, school, or around your city?",
+      "Do you enjoy taking long train journeys compared to flying?",
+      "Is cycling safe and convenient where you live?"
+    ],
+    "part2CueCard": {
+      "topic": "Describe a memorable journey you made using public transport.",
+      "bullets": [
+        "where you were travelling from and to",
+        "what mode of public transport you used",
+        "what you noticed during the trip",
+        "and explain why that journey stood out."
+      ]
+    },
+    "part3Questions": [
+      "What prevents commuters in car-centric cities from switching to rail or buses?",
+      "Should intercity high-speed rail be subsidised to compete with domestic flights?",
+      "How might autonomous electric shuttles reshape city street design?"
+    ]
+  },
+  {
+    "id": "s_07",
+    "title": "Replacing Broken Objects",
+    "topicTag": "Consumer Habits",
+    "part1Questions": [
+      "Do you tend to repair broken items or buy new replacements?",
+      "Have you ever fixed a household item or gadget yourself?",
+      "What kind of products do people keep for the longest time?"
+    ],
+    "part2CueCard": {
+      "topic": "Describe an old item in your home that has been repaired or kept for many years.",
+      "bullets": [
+        "what the item is",
+        "how long you or your family have owned it",
+        "why it was worth keeping or repairing",
+        "and explain what value it holds for you."
+      ]
+    },
+    "part3Questions": [
+      "Why have repair shops become rarer in many modern high streets?",
+      "Should electronics manufacturers be legally forced to supply spare parts for ten years?",
+      "How does constant product marketing affect young consumers' view of durability?"
+    ]
+  },
+  {
+    "id": "s_08",
+    "title": "Working Together in a Team",
+    "topicTag": "Collaboration",
+    "part1Questions": [
+      "Do you prefer working independently or collaborating in a small group?",
+      "What qualities make someone a reliable teammate?",
+      "Did you enjoy group projects when you were at school?"
+    ],
+    "part2CueCard": {
+      "topic": "Describe a time you worked with others to solve a challenging problem.",
+      "bullets": [
+        "what the task or problem was",
+        "who was in your group",
+        "what role you played in finding the solution",
+        "and explain what you learned from collaborating."
+      ]
+    },
+    "part3Questions": [
+      "What are the most common causes of conflict inside workplace teams?",
+      "Is remote collaboration as effective for creative brainstorming as in-person meetings?",
+      "What makes an effective team leader during a high-pressure deadline?"
+    ]
+  },
+  {
+    "id": "s_09",
+    "title": "Science & Everyday Curiosity",
+    "topicTag": "Science & Media",
+    "part1Questions": [
+      "Did you enjoy science lessons when you were in secondary school?",
+      "Do you read science news or watch documentaries about nature and space?",
+      "Which scientific invention do you rely on most each day?"
+    ],
+    "part2CueCard": {
+      "topic": "Describe an area of science or technology you would like to understand better.",
+      "bullets": [
+        "what topic or field it is",
+        "where you first heard about it",
+        "what makes it intriguing to you",
+        "and explain how this knowledge could be useful in the future."
+      ]
+    },
+    "part3Questions": [
+      "How can scientists communicate complex research clearly without oversimplifying it?",
+      "Should governments fund pure basic research even without immediate commercial returns?",
+      "Why do some people distrust scientific consensus on health or climate topics?"
+    ]
+  },
+  {
+    "id": "s_10",
+    "title": "Local Cuisine & Food Culture",
+    "topicTag": "Food & Tradition",
+    "part1Questions": [
+      "How often do you cook meals at home rather than ordering out?",
+      "Is there a traditional dish from your region that visitors always ask to try?",
+      "Do you enjoy trying unfamiliar food when you travel?"
+    ],
+    "part2CueCard": {
+      "topic": "Describe a memorable meal you shared with friends or family.",
+      "bullets": [
+        "what the occasion was",
+        "where you ate and what dishes were served",
+        "who prepared the food",
+        "and explain why that meal was special."
+      ]
+    },
+    "part3Questions": [
+      "How have food delivery apps changed family dining habits?",
+      "Why is food safety regulation more challenging in global supply chains?",
+      "Can culinary tourism help preserve rural farming traditions?"
+    ]
+  },
+  {
+    "id": "s_11",
+    "title": "Outdoor Architecture & Landmarks",
+    "topicTag": "Design & Heritage",
+    "part1Questions": [
+      "Do you notice the architectural style of buildings when walking through a city?",
+      "Do you prefer historic stone buildings or modern glass skyscrapers?",
+      "Is there a bridge or monument in your city that residents feel proud of?"
+    ],
+    "part2CueCard": {
+      "topic": "Describe an interesting public building you have visited.",
+      "bullets": [
+        "where the building is and what it is used for",
+        "what its exterior and interior look like",
+        "why you visited it",
+        "and explain what impressed you about its design."
+      ]
+    },
+    "part3Questions": [
+      "How should city planners balance heritage preservation with affordable housing density?",
+      "Do open public squares encourage stronger civic trust in modern cities?",
+      "What role will climate-adaptive materials play in future urban architecture?"
+    ]
+  },
+  {
+    "id": "s_12",
+    "title": "Reading Books & Long-Form Focus",
+    "topicTag": "Reading & Culture",
+    "part1Questions": [
+      "Do you prefer reading print books, e-books, or listening to audiobooks?",
+      "What genre of books or articles do you enjoy most right now?",
+      "Did you visit libraries often when you were younger?"
+    ],
+    "part2CueCard": {
+      "topic": "Describe a book or long article that changed how you think about a topic.",
+      "bullets": [
+        "what the book or article was about",
+        "why you chose to read it",
+        "what central idea stood out most",
+        "and explain how it influenced your perspective."
+      ]
+    },
+    "part3Questions": [
+      "Are younger readers actually reading less, or simply reading different formats?",
+      "Why do public libraries remain vital even when most information is online?",
+      "What distinguishes deep analytical reading from skimming short social feeds?"
+    ]
+  },
+  {
+    "id": "s_13",
+    "title": "A Sudden Plan Change",
+    "topicTag": "Adaptability",
+    "part1Questions": [
+      "Do you like planning weekends carefully or deciding spontaneously?",
+      "How do you usually react when travel plans are delayed?",
+      "Do you keep backup plans for important appointments?"
+    ],
+    "part2CueCard": {
+      "topic": "Describe a time when your plans changed unexpectedly and turned out well.",
+      "bullets": [
+        "what your original plan was",
+        "why the plan had to change",
+        "what you decided to do instead",
+        "and explain why the outcome surprised you."
+      ]
+    },
+    "part3Questions": [
+      "Why do some people become anxious whenever routines are disrupted?",
+      "Is adaptability more valuable than specialist expertise in modern careers?",
+      "How can schools help students handle uncertainty constructively?"
+    ]
+  },
+  {
+    "id": "s_14",
+    "title": "Protecting Natural Environments",
+    "topicTag": "Nature & Ecology",
+    "part1Questions": [
+      "Do you spend much time outdoors in nature during weekends?",
+      "Have weather patterns in your area felt noticeably different in recent years?",
+      "Did you ever take part in tree planting or neighbourhood clean-ups?"
+    ],
+    "part2CueCard": {
+      "topic": "Describe a natural area (coast, forest, or mountain) you enjoyed visiting.",
+      "bullets": [
+        "where this natural area is",
+        "what wildlife or scenery you saw there",
+        "how accessible it was to visitors",
+        "and explain why protecting places like this matters."
+      ]
+    },
+    "part3Questions": [
+      "How can eco-tourism avoid damaging the fragile ecosystems visitors come to see?",
+      "Should individuals or large corporations carry primary responsibility for cutting emissions?",
+      "How effective are urban rewilding projects for restoring biodiversity?"
+    ]
+  },
+  {
+    "id": "s_15",
+    "title": "Handling Financial Decisions",
+    "topicTag": "Economics & Practical Life",
+    "part1Questions": [
+      "Do you prefer paying with digital wallets or cash when shopping locally?",
+      "Have you ever saved up for a long time to buy something meaningful?",
+      "Do you think young people should learn budgeting at school?"
+    ],
+    "part2CueCard": {
+      "topic": "Describe a purchase you were very satisfied with after researching carefully.",
+      "bullets": [
+        "what you bought",
+        "how you compared different options",
+        "how long you used or kept it",
+        "and explain why it proved to be good value."
+      ]
+    },
+    "part3Questions": [
+      "Does frictionless contactless payment make people overspend without noticing?",
+      "What financial literacy topics are most urgently needed by university students?",
+      "How do online reviews influence trust in consumer purchasing today?"
+    ]
+  }
+]

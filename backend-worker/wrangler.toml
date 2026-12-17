@@ -1,0 +1,11 @@
+name = "bandpilot-grading-worker"
+main = "src/index.ts"
+compatibility_date = "2026-07-01"
+
+[vars]
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+APP_HEADER_PREFIX = "bandpilot-android/"
+RATE_LIMIT_MAX_PER_MINUTE = "15"
+
+# Secret required in production (do NOT hardcode here):
+# npx wrangler secret put GEMINI_API_KEY

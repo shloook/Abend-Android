@@ -1,0 +1,43 @@
+# Android / Gradle / Kotlin
+*.iml
+.gradle/
+.kotlin/
+/local.properties
+.idea/
+/build/
+/*/build/
+app/release/
+*.apk
+*.aab
+*.ap_
+*.dex
+.externalNativeBuild/
+.cxx/
+captures/
+
+# Signing & Secrets
+*.jks
+*.keystore
+*.p12
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend-worker/.dev.vars
+
+# Backend & Local Databases
+backend/node_modules/
+backend/dist/
+backend/data/*.db*
+backend/data/*.sqlite*
+backend-worker/node_modules/
+backend-worker/.wrangler/
+
+# OS & Verification Artifacts
+.DS_Store
+*.log
+*.hprof
+verification/
+tmp/
