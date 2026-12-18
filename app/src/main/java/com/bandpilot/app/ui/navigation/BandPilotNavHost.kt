@@ -10,7 +10,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,6 +67,7 @@ import com.bandpilot.app.di.AppContainer
 import com.bandpilot.app.ui.auth.AuthRoute
 import com.bandpilot.app.ui.components.FitnessDockTab
 import com.bandpilot.app.ui.components.FitnessFloatingBottomDock
+import com.bandpilot.app.ui.components.RecoveryEnrichmentModalBottomSheet
 import com.bandpilot.app.ui.home.HomeRoute
 import com.bandpilot.app.ui.paywall.PaywallModalBottomSheet
 import com.bandpilot.app.ui.profile.ProfileRoute
@@ -76,6 +76,7 @@ import com.bandpilot.app.ui.rewards.RewardsRoute
 import com.bandpilot.app.ui.speaking.SpeakingRoute
 import com.bandpilot.app.ui.theme.ieltsColors
 import com.bandpilot.app.ui.writing.WritingRoute
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -86,11 +87,13 @@ fun BandPilotNavHost(
         .collectAsStateWithLifecycle(initialValue = UserEntitlementState())
     val backStack = rememberNavBackStack(if (entitlement.isFullyVerified) HomeRoute else AuthRoute)
     var showPaywallSheet by rememberSaveable { mutableStateOf(false) }
+    var showRecoverySheet by rememberSaveable { mutableStateOf(false) }
+    var offeredRecoveryForUid by rememberSaveable { mutableStateOf<String?>(null) }
     var homeScrollToTopSignal by remember { mutableIntStateOf(0) }
     var rewardsScrollToTopSignal by remember { mutableIntStateOf(0) }
     var profileScrollToTopSignal by remember { mutableIntStateOf(0) }
     val navBackdropLayer = rememberGraphicsLayer()
-    var navBackdropOrigin by remember { mutableStateOf(Offset.Zero) }
+    val navBackdropOriginHolder = remember { object { var value = Offset.Zero } }
     val snackbarHostState = remember { SnackbarHostState() }
     val snackbarScope = rememberCoroutineScope()
     val showPopupMessage: (String) -> Unit = { message ->
@@ -106,6 +109,8 @@ fun BandPilotNavHost(
     LaunchedEffect(entitlement.isFullyVerified) {
         if (!entitlement.isFullyVerified) {
             showPaywallSheet = false
+            showRecoverySheet = false
+            offeredRecoveryForUid = null
             if (backStack.lastOrNull() != AuthRoute) {
                 backStack.add(AuthRoute)
                 while (backStack.size > 1) {
@@ -116,6 +121,16 @@ fun BandPilotNavHost(
             backStack.add(HomeRoute)
             while (backStack.size > 1) {
                 backStack.removeAt(0)
+            }
+            val uid = entitlement.authUid
+            if (entitlement.needsRecoveryEnrichment &&
+                !entitlement.recoveryPromptDismissed &&
+                uid != null &&
+                offeredRecoveryForUid != uid
+            ) {
+                offeredRecoveryForUid = uid
+                delay(420L)
+                showRecoverySheet = true
             }
         }
     }
@@ -204,7 +219,7 @@ fun BandPilotNavHost(
                 .background(MaterialTheme.colorScheme.background)
                 .nestedScroll(dockNestedScrollConnection)
                 .onGloballyPositioned { coords ->
-                    navBackdropOrigin = coords.positionInRoot()
+                    navBackdropOriginHolder.value = coords.positionInRoot()
                 }
                 .drawWithContent {
                     navBackdropLayer.record {
@@ -255,7 +270,7 @@ fun BandPilotNavHost(
                     } else {
                         HomeRoute(
                             appContainer = appContainer,
-                            suppressAutoRewardDialog = showPaywallSheet,
+                            suppressAutoRewardDialog = showPaywallSheet || showRecoverySheet,
                             scrollToTopSignal = homeScrollToTopSignal,
                             criteriaEntranceSignal = summaryVisitSignal,
                             onNavigateToWriting = { backStack.add(WritingRoute()) },
@@ -271,6 +286,7 @@ fun BandPilotNavHost(
                                     backStack.add(RewardsRoute)
                                 }
                             },
+                            onOpenRecoverySheet = { showRecoverySheet = true },
                             onOpenPaywall = { showPaywallSheet = true }
                         )
                     }
@@ -289,6 +305,7 @@ fun BandPilotNavHost(
                                 }
                             },
                             onOpenPaywall = { showPaywallSheet = true },
+                            onOpenRecoverySheet = { showRecoverySheet = true },
                             onShowPopupMessage = showPopupMessage
                         )
                     }
@@ -395,7 +412,7 @@ fun BandPilotNavHost(
                 profileInitial = if (entitlement.isSignedIn) entitlement.profileInitial else null,
                 profilePhotoPath = if (entitlement.isSignedIn) entitlement.profilePhotoPath else null,
                 backdropLayer = navBackdropLayer,
-                backdropOriginProvider = { navBackdropOrigin },
+                backdropOriginProvider = { navBackdropOriginHolder.value },
                 onSelect = { dockTab ->
                     isDockCompact = false
                     dockScrollTracker.accumulatedY = 0f
@@ -471,7 +488,6 @@ fun BandPilotNavHost(
                     shape = RoundedCornerShape(18.dp),
                     color = MaterialTheme.colorScheme.onBackground,
                     contentColor = MaterialTheme.colorScheme.background,
-                    border = BorderStroke(1.dp, MaterialTheme.ieltsColors.borderSubtle),
                     shadowElevation = 14.dp,
                     onClick = { data.dismiss() },
                     modifier = Modifier
@@ -487,7 +503,7 @@ fun BandPilotNavHost(
                         Icon(
                             imageVector = Icons.Outlined.Info,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = MaterialTheme.colorScheme.background,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
@@ -500,6 +516,14 @@ fun BandPilotNavHost(
                 }
             }
         }
+    }
+
+    if (showRecoverySheet) {
+        RecoveryEnrichmentModalBottomSheet(
+            appContainer = appContainer,
+            onShowMessage = showPopupMessage,
+            onDismiss = { showRecoverySheet = false }
+        )
     }
 
     if (showPaywallSheet) {

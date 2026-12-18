@@ -68,6 +68,7 @@ import com.bandpilot.app.ui.components.FreeMockStatusBadge
 import com.bandpilot.app.ui.components.LiquidGlassCard
 import com.bandpilot.app.ui.components.MiniBarSparkCard
 import com.bandpilot.app.ui.components.MiniProgressRing
+import com.bandpilot.app.ui.components.RecoveryHealthBannerCard
 import com.bandpilot.app.ui.components.SessionsBentoCard
 import com.bandpilot.app.ui.components.pressableScale
 import com.bandpilot.app.ui.components.staggeredEntrance
@@ -91,6 +92,7 @@ fun HomeRoute(
     onNavigateToSpeaking: () -> Unit,
     onNavigateToReport: (Long) -> Unit,
     onOpenRewards: () -> Unit,
+    onOpenRecoverySheet: () -> Unit = {},
     onOpenPaywall: () -> Unit
 ) {
     val viewModel: HomeViewModel = viewModel(
@@ -125,8 +127,10 @@ fun HomeRoute(
         onAttemptClick = viewModel::onAttemptClicked,
         onDeleteMistake = viewModel::onDeleteMistake,
         onAcknowledgeReward = viewModel::onAcknowledgeReward,
+        onDismissRecoveryBanner = viewModel::onDismissRecoveryBanner,
         onRetrySync = viewModel::refreshFromServer,
         onOpenRewards = onOpenRewards,
+        onOpenRecoverySheet = onOpenRecoverySheet,
         onOpenPaywall = onOpenPaywall
     )
 }
@@ -143,8 +147,10 @@ fun HomeScreen(
     onAttemptClick: (Long) -> Unit,
     onDeleteMistake: (Long) -> Unit,
     onAcknowledgeReward: (String) -> Unit = {},
+    onDismissRecoveryBanner: () -> Unit = {},
     onRetrySync: () -> Unit = {},
     onOpenRewards: () -> Unit = {},
+    onOpenRecoverySheet: () -> Unit = {},
     onOpenPaywall: () -> Unit
 ) {
     val sound = LocalSoundFeedback.current
@@ -152,6 +158,18 @@ fun HomeScreen(
     val windowSpec = MaterialTheme.windowSpec
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
+    val showRecoveryBanner = state.entitlement.needsRecoveryEnrichment &&
+        !state.entitlement.recoveryPromptDismissed
+
+    LaunchedEffect(showRecoveryBanner) {
+        if (showRecoveryBanner &&
+            !listState.isScrollInProgress &&
+            listState.firstVisibleItemIndex <= 1 &&
+            listState.firstVisibleItemScrollOffset == 0
+        ) {
+            listState.scrollToItem(0)
+        }
+    }
 
     LaunchedEffect(scrollToTopSignal) {
         if (scrollToTopSignal > 0) {
@@ -183,9 +201,11 @@ fun HomeScreen(
     Scaffold(
         containerColor = Color.Transparent
     ) { innerPadding ->
-        val syncOffset = if (state.syncError != null) 1 else 0
-        val compactHistoryScrollIndex = 4 + syncOffset
-        val expandedHistoryScrollIndex = 2 + syncOffset
+        val headerItemOffset =
+            (if (state.syncError != null) 1 else 0) +
+                (if (showRecoveryBanner) 1 else 0)
+        val compactHistoryScrollIndex = 4 + headerItemOffset
+        val expandedHistoryScrollIndex = 2 + headerItemOffset
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -232,6 +252,21 @@ fun HomeScreen(
                                 subtitle = "${state.syncError}",
                                 actionLabel = "Retry Server Sync",
                                 onActionClick = onRetrySync
+                            )
+                        }
+                    }
+
+                    if (showRecoveryBanner) {
+                        item(key = "recovery_banner", contentType = "recovery_banner") {
+                            RecoveryHealthBannerCard(
+                                entitlement = state.entitlement,
+                                onOpenSheet = onOpenRecoverySheet,
+                                onDismiss = onDismissRecoveryBanner,
+                                modifier = Modifier.animateItem(
+                                    fadeInSpec = tween(220),
+                                    fadeOutSpec = tween(180),
+                                    placementSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                                )
                             )
                         }
                     }
@@ -452,7 +487,7 @@ fun HomeScreen(
                                     key = "task",
                                     title = "Task Response",
                                     score = state.criteriaSummary.taskResponse,
-                                    ringColor = MaterialTheme.colorScheme.primary,
+                                    ringColor = ieltsColors.activityPink,
                                     caption = ringCaption
                                 ),
                                 CriterionRingMetric(
@@ -658,7 +693,7 @@ private fun HomeHeaderRow(
                 modifier = Modifier.testTag("home_title")
             )
             Text(
-                text = "BandPilot · Target ${BandScoreMath.formatBand(targetBand)}",
+                text = "Abend · Target ${BandScoreMath.formatBand(targetBand)}",
                 style = MaterialTheme.typography.labelMedium.withTabularNums(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

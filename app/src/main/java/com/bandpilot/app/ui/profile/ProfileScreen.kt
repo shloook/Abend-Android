@@ -87,6 +87,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -113,6 +114,7 @@ import com.bandpilot.app.ui.components.BandPilotOutlinedButton
 import com.bandpilot.app.ui.components.BandPilotSegmentedTabs
 import com.bandpilot.app.ui.components.BandPilotTextButton
 import com.bandpilot.app.ui.components.LiquidGlassCard
+import com.bandpilot.app.ui.components.ProfileRecoveryHealthCard
 import com.bandpilot.app.ui.components.ProfileSilhouetteIcon
 import com.bandpilot.app.ui.components.pressableScale
 import com.bandpilot.app.ui.components.rememberProfileAvatarBitmap
@@ -149,6 +151,7 @@ fun ProfileRoute(
     scrollToTopSignal: Int = 0,
     onBackToHome: () -> Unit = {},
     onOpenPaywall: () -> Unit,
+    onOpenRecoverySheet: () -> Unit = {},
     onShowPopupMessage: ((String) -> Unit)? = null
 ) {
     val viewModel: ProfileViewModel = viewModel(
@@ -166,6 +169,7 @@ fun ProfileRoute(
         scrollToTopSignal = scrollToTopSignal,
         onBackToHome = onBackToHome,
         onOpenPaywall = onOpenPaywall,
+        onOpenRecoverySheet = onOpenRecoverySheet,
         onShowPopupMessage = onShowPopupMessage,
         onSignIn = viewModel::signIn,
         onSignUp = viewModel::signUp,
@@ -188,6 +192,7 @@ fun ProfileScreen(
     scrollToTopSignal: Int = 0,
     onBackToHome: () -> Unit = {},
     onOpenPaywall: () -> Unit,
+    onOpenRecoverySheet: () -> Unit = {},
     onShowPopupMessage: ((String) -> Unit)? = null,
     onSignIn: (String, String) -> String?,
     onSignUp: (String, String, String) -> String?,
@@ -376,6 +381,7 @@ fun ProfileScreen(
                                 state = state,
                                 speechAvailable = speechAvailable,
                                 context = context,
+                                onOpenRecoverySheet = onOpenRecoverySheet,
                                 onOpenPaywall = onOpenPaywall,
                                 onRestorePurchases = onRestorePurchases,
                                 onToggleTheme = onToggleTheme,
@@ -421,6 +427,7 @@ fun ProfileScreen(
                             state = state,
                             speechAvailable = speechAvailable,
                             context = context,
+                            onOpenRecoverySheet = onOpenRecoverySheet,
                             onOpenPaywall = onOpenPaywall,
                             onRestorePurchases = onRestorePurchases,
                             onToggleTheme = onToggleTheme,
@@ -482,13 +489,13 @@ fun ProfileScreen(
                 onSendEmail = {
                     val launched = launchSupportEmailIntent(context)
                     if (!launched) {
-                        copyTextToClipboard(context, "BandPilot Support", SUPPORT_EMAIL)
+                        copyTextToClipboard(context, "Abend Support", SUPPORT_EMAIL)
                         onShowMessage("No email app found — copied $SUPPORT_EMAIL")
                     }
                     activeSupportSheet = null
                 },
                 onCopyEmail = {
-                    copyTextToClipboard(context, "BandPilot Support", SUPPORT_EMAIL)
+                    copyTextToClipboard(context, "Abend Support", SUPPORT_EMAIL)
                     onShowMessage("Copied $SUPPORT_EMAIL to clipboard")
                     activeSupportSheet = null
                 },
@@ -555,6 +562,7 @@ private fun LazyListScope.profilePreferenceCards(
     state: ProfileUiState,
     speechAvailable: Boolean,
     context: Context,
+    onOpenRecoverySheet: () -> Unit,
     onOpenPaywall: () -> Unit,
     onRestorePurchases: () -> Unit,
     onToggleTheme: () -> Unit,
@@ -563,6 +571,15 @@ private fun LazyListScope.profilePreferenceCards(
     onShowMessage: (String) -> Unit,
     onOpenSupportSheet: (SupportSheetKind) -> Unit
 ) {
+    if (state.entitlement.isSignedIn) {
+        item(key = "recovery_health_card", contentType = "recovery_health") {
+            ProfileRecoveryHealthCard(
+                entitlement = state.entitlement,
+                onOpenSheet = onOpenRecoverySheet
+            )
+        }
+    }
+
     item(key = "membership_card", contentType = "membership") {
         val sound = LocalSoundFeedback.current
         ProfileMembershipCard(
@@ -718,9 +735,9 @@ private fun ProfileAccountCard(
                             )
                             .background(
                                 when {
-                                    signedIn && avatarBitmap != null -> MaterialTheme.colorScheme.surfaceVariant
-                                    signedIn -> MaterialTheme.colorScheme.primaryContainer
-                                    else -> MaterialTheme.colorScheme.surfaceVariant
+                                    signedIn && avatarBitmap != null -> ieltsColors.authTrackSurface
+                                    signedIn -> ieltsColors.accentWellSurface
+                                    else -> ieltsColors.authTrackSurface
                                 }
                             ),
                         contentAlignment = Alignment.Center
@@ -746,7 +763,7 @@ private fun ProfileAccountCard(
                                         MaterialTheme.typography.headlineMedium
                                     },
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    color = ieltsColors.dockActiveLime
                                 )
                             }
                             else -> {
@@ -766,14 +783,14 @@ private fun ProfileAccountCard(
                                 .align(Alignment.BottomEnd)
                                 .size(if (windowSpec.isCompact) 22.dp else 26.dp),
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = ieltsColors.tactileButtonSurface,
                             border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.surface)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Outlined.Edit,
                                     contentDescription = "Edit profile picture",
-                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    tint = ieltsColors.tactileButtonContent,
                                     modifier = Modifier.size(if (windowSpec.isCompact) 12.dp else 15.dp)
                                 )
                             }
@@ -803,7 +820,7 @@ private fun ProfileAccountCard(
                     Text(
                         text = state.entitlement.signedInEmail
                             ?: state.entitlement.phoneNumber
-                            ?: "Verified BandPilot Account",
+                            ?: "Verified Abend Account",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = textAlign,
@@ -820,7 +837,7 @@ private fun ProfileAccountCard(
                         Text(
                             text = if (factors.isNotEmpty()) "$factors ($uidSuffix…)" else "UID $uidSuffix",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = textAlign,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
@@ -867,11 +884,11 @@ private fun ProfileAccountCard(
                             .weight(1f)
                             .height(windowSpec.actionButtonHeight)
                             .testTag("profile_edit_photo_btn"),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(999.dp),
                         border = null,
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            containerColor = ieltsColors.secondaryButtonSurface,
+                            contentColor = ieltsColors.secondaryButtonContent
                         )
                     ) {
                         Icon(
@@ -892,7 +909,7 @@ private fun ProfileAccountCard(
                             .weight(1f)
                             .height(windowSpec.actionButtonHeight)
                             .testTag("profile_logout_btn"),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(999.dp),
                         border = null,
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = ieltsColors.highlightGrammarBg,
@@ -923,10 +940,10 @@ private fun ProfileAccountCard(
                             .weight(1f)
                             .height(windowSpec.actionButtonHeight)
                             .testTag("profile_signin_btn"),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(999.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
+                            containerColor = ieltsColors.tactileButtonSurface,
+                            contentColor = ieltsColors.tactileButtonContent
                         )
                     ) {
                         Text(
@@ -941,11 +958,11 @@ private fun ProfileAccountCard(
                             .weight(1f)
                             .height(windowSpec.actionButtonHeight)
                             .testTag("profile_signup_btn"),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(999.dp),
                         border = null,
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.onSurface
+                            containerColor = ieltsColors.secondaryButtonSurface,
+                            contentColor = ieltsColors.secondaryButtonContent
                         )
                     ) {
                         Text(
@@ -1047,10 +1064,10 @@ private fun ProfileMembershipCard(
                             .weight(1f)
                             .height(windowSpec.actionButtonHeight)
                             .testTag("profile_upgrade_btn"),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(999.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
+                            containerColor = ieltsColors.tactileButtonSurface,
+                            contentColor = ieltsColors.tactileButtonContent
                         )
                     ) {
                         Text(
@@ -1066,11 +1083,11 @@ private fun ProfileMembershipCard(
                         .weight(1f)
                         .height(windowSpec.actionButtonHeight)
                         .testTag("profile_restore_btn"),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(999.dp),
                     border = null,
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurface
+                        containerColor = ieltsColors.secondaryButtonSurface,
+                        contentColor = ieltsColors.secondaryButtonContent
                     )
                 ) {
                     Icon(
@@ -1110,7 +1127,7 @@ private fun ProfileSettingsCard(
                     } else {
                         Icons.Outlined.LightMode
                     },
-                    iconTint = MaterialTheme.colorScheme.primary,
+                    iconTint = ieltsColors.bandHigh,
                     title = "Appearance Theme",
                     subtitle = if (state.entitlement.isDarkTheme) {
                         "Midnight Academic (Dark)"
@@ -1166,7 +1183,7 @@ private fun ProfileSettingsCard(
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(999.dp))
                                     .clickable(
                                         interactionSource = chipInteraction,
                                         indication = null,
@@ -1175,11 +1192,11 @@ private fun ProfileSettingsCard(
                                     )
                                     .testTag("target_band_${BandScoreMath.formatBand(bandOption)}"),
                                 color = if (selected) {
-                                    MaterialTheme.colorScheme.background
+                                    ieltsColors.tactileButtonSurface
                                 } else {
-                                    MaterialTheme.colorScheme.surfaceVariant
+                                    ieltsColors.authTrackSurface
                                 },
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(999.dp)
                             ) {
                                 Box(
                                     modifier = Modifier.padding(vertical = 8.dp),
@@ -1190,7 +1207,7 @@ private fun ProfileSettingsCard(
                                         style = MaterialTheme.typography.labelMedium.withTabularNums(),
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (selected) {
-                                            ieltsColors.dockActiveLime
+                                            ieltsColors.tactileButtonContent
                                         } else {
                                             MaterialTheme.colorScheme.onSurfaceVariant
                                         }
@@ -1237,8 +1254,9 @@ private fun ProfileSupportCard(
                 ProfileActionRow(
                     icon = Icons.Outlined.StarOutline,
                     iconTint = ieltsColors.bandMid,
+                    iconContainerColor = ieltsColors.neutralIconBox,
                     title = "Rate on Google Play Store",
-                    subtitle = "Leave a review for BandPilot",
+                    subtitle = "Leave a review for Abend",
                     onClick = onRatePlayStoreClick,
                     testTag = "profile_rate_btn"
                 )
@@ -1246,6 +1264,7 @@ private fun ProfileSupportCard(
                 ProfileActionRow(
                     icon = Icons.Outlined.SupportAgent,
                     iconTint = ieltsColors.aiGlow,
+                    iconContainerColor = ieltsColors.neutralIconBox,
                     title = "Customer Support",
                     subtitle = SUPPORT_EMAIL,
                     onClick = onSupportClick,
@@ -1254,7 +1273,8 @@ private fun ProfileSupportCard(
                 SettingsDivider()
                 ProfileActionRow(
                     icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                    iconTint = MaterialTheme.colorScheme.primary,
+                    iconTint = ieltsColors.bandHigh,
+                    iconContainerColor = ieltsColors.neutralIconBox,
                     title = "Help & IELTS Rubric Guide",
                     subtitle = "Scoring, timing & Speaking setup tips",
                     onClick = onHelpClick,
@@ -1264,6 +1284,7 @@ private fun ProfileSupportCard(
                 ProfileActionRow(
                     icon = Icons.Outlined.PrivacyTip,
                     iconTint = ieltsColors.bandHigh,
+                    iconContainerColor = ieltsColors.neutralIconBox,
                     title = "Privacy & On-Device Data",
                     subtitle = "Local-first storage & grading security",
                     onClick = onPrivacyClick,
@@ -1302,7 +1323,7 @@ private fun ProfileAboutCard(
                     SettingsDivider()
                     ProfileActionRow(
                         icon = Icons.Outlined.Tune,
-                        iconTint = MaterialTheme.colorScheme.primary,
+                        iconTint = ieltsColors.bandHigh,
                         title = "QA Billing Controls",
                         subtitle = "Toggle mock Exam Pass or reset free trials",
                         onClick = onQaBillingClick,
@@ -1428,11 +1449,15 @@ private fun AuthModalDialog(
                             onSubmitSignUp(name, email, password)
                         }
                     },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ieltsColors.tactileButtonSurface,
+                        contentColor = ieltsColors.tactileButtonContent
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
                         .testTag("auth_submit_btn"),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(999.dp)
                 ) {
                     Text(
                         text = if (mode == AuthDialogMode.SIGN_IN) "Sign In" else "Create Account",
@@ -1495,11 +1520,15 @@ private fun ProfileInfoModalDialog(
                 }
                 BandPilotButton(
                     onClick = onDismiss,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.ieltsColors.tactileButtonSurface,
+                        contentColor = MaterialTheme.ieltsColors.tactileButtonContent
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(46.dp)
                         .testTag("profile_info_close_btn"),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(999.dp)
                 ) {
                     Text("Close")
                 }
@@ -1571,20 +1600,25 @@ private fun CustomerSupportDialog(
                         modifier = Modifier
                             .weight(1f)
                             .height(44.dp),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(999.dp),
                         border = null,
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant
+                            containerColor = MaterialTheme.ieltsColors.secondaryButtonSurface,
+                            contentColor = MaterialTheme.ieltsColors.secondaryButtonContent
                         )
                     ) {
                         Text("Copy Email")
                     }
                     BandPilotButton(
                         onClick = onSendEmail,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.ieltsColors.tactileButtonSurface,
+                            contentColor = MaterialTheme.ieltsColors.tactileButtonContent
+                        ),
                         modifier = Modifier
                             .weight(1f)
                             .height(44.dp),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(999.dp)
                     ) {
                         Text("Email Us")
                     }
@@ -1638,10 +1672,11 @@ private fun ConfirmClearDataDialog(
                         modifier = Modifier
                             .weight(1f)
                             .height(44.dp),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(999.dp),
                         border = null,
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant
+                            containerColor = MaterialTheme.ieltsColors.secondaryButtonSurface,
+                            contentColor = MaterialTheme.ieltsColors.secondaryButtonContent
                         )
                     ) {
                         Text("Keep Data")
@@ -1651,7 +1686,7 @@ private fun ConfirmClearDataDialog(
                         modifier = Modifier
                             .weight(1f)
                             .height(44.dp),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(999.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.ieltsColors.bandLow,
                             contentColor = Color.White
@@ -1722,10 +1757,11 @@ private fun ProfileToggleRow(
             onCheckedChange = onCheckedChange,
             modifier = Modifier.testTag(testTag),
             colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                uncheckedThumbColor = MaterialTheme.colorScheme.surface,
-                uncheckedTrackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                checkedThumbColor = MaterialTheme.ieltsColors.switchCheckedThumb,
+                checkedTrackColor = MaterialTheme.ieltsColors.switchCheckedTrack,
+                checkedBorderColor = Color.Transparent,
+                uncheckedThumbColor = MaterialTheme.ieltsColors.switchUncheckedThumb,
+                uncheckedTrackColor = MaterialTheme.ieltsColors.switchUncheckedTrack,
                 uncheckedBorderColor = Color.Transparent
             )
         )
@@ -1739,7 +1775,8 @@ private fun ProfileActionRow(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
-    testTag: String
+    testTag: String,
+    iconContainerColor: Color? = null
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     Row(
@@ -1757,7 +1794,11 @@ private fun ProfileActionRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        IconBadge(icon = icon, tint = iconTint)
+        IconBadge(
+            icon = icon,
+            tint = iconTint,
+            containerColor = iconContainerColor
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -1817,14 +1858,16 @@ private fun ProfileInfoRow(
 @Composable
 private fun IconBadge(
     icon: ImageVector,
-    tint: Color
+    tint: Color,
+    containerColor: Color? = null
 ) {
     val windowSpec = MaterialTheme.windowSpec
+    val resolvedBg = containerColor?.takeOrElse { tint.copy(alpha = 0.14f) } ?: tint.copy(alpha = 0.14f)
     Box(
         modifier = Modifier
             .size(windowSpec.profileIconBadgeSize)
             .clip(RoundedCornerShape(10.dp))
-            .background(tint.copy(alpha = 0.14f)),
+            .background(resolvedBg),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -1861,7 +1904,7 @@ private fun openPlayStoreListing(context: Context): Boolean {
 }
 
 private fun launchSupportEmailIntent(context: Context): Boolean {
-    val subject = Uri.encode("BandPilot Support · v${BuildConfig.VERSION_NAME}")
+    val subject = Uri.encode("Abend Support · v${BuildConfig.VERSION_NAME}")
     val body = Uri.encode(
         "App Version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n" +
             "Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})\n\n" +
@@ -1915,10 +1958,14 @@ private fun ProfilePhotoOptionsDialog(
                 )
                 BandPilotButton(
                     onClick = onChoosePhoto,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.ieltsColors.tactileButtonSurface,
+                        contentColor = MaterialTheme.ieltsColors.tactileButtonContent
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(46.dp),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(999.dp)
                 ) {
                     Text("Choose New Photo")
                 }
@@ -1927,11 +1974,11 @@ private fun ProfilePhotoOptionsDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(46.dp),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(999.dp),
                     border = null,
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurface
+                        containerColor = MaterialTheme.ieltsColors.secondaryButtonSurface,
+                        contentColor = MaterialTheme.ieltsColors.secondaryButtonContent
                     )
                 ) {
                     Text("Use First Letter ($initialLetter)")

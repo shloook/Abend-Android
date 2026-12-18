@@ -2,10 +2,7 @@ package com.bandpilot.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Brand & Apple Fitness Reference Accents (sampled from reference)
-val Indigo500 = Color(0xFFA28BE1)         // Dark Primary Lavender (#A28BE1)
-val Indigo400 = Color(0xFFB6A0ED)         // Lavender Highlight (#B6A0ED)
-val Indigo800 = Color(0xFF6E53C6)         // Light Primary Purple
+// Brand & Apple Fitness Reference Accents (dark tactile green, blue, crimson — zero violet/purple)
 val Sky400 = Color(0xFF02B7FE)            // Dark Electric Blue (#02B7FE)
 val Sky600 = Color(0xFF0284C7)            // Light Electric Blue
 
@@ -63,3 +60,18 @@ val AwardBronzeDeep = Color(0xFF6B391A)
 val AwardLockedBezel = Color(0xFF3E4044)
 val AwardLockedBody = Color(0xFF232427)
 val AwardLockedWell = Color(0xFF151618)
+
+// Auth Switcher, Settings Toggles & Post-Sign-In Recovery Surfaces
+val AuthCardDark = Color(0xFF1F1F20)
+val AuthTrackDark = Color(0xFF141416)
+val AuthThumbDark = Color(0xFF000000)
+val TactileButtonDark = Color(0xFF000000)
+val SwitchTrackDark = Color(0xFF000000)
+val NeutralIconBoxDark = Color(0xFF000000)
+
+val AuthCardLight = Color(0xFFFFFFFF)
+val AuthTrackLight = Color(0xFFE2E8F0)
+val AuthThumbLight = Color(0xFFFFFFFF)
+val TactileButtonLight = Color(0xFF059669)
+val SwitchTrackLight = Color(0xFF059669)
+val NeutralIconBoxLight = LightSurfaceElevated

@@ -2,18 +2,35 @@ package com.bandpilot.app.ui.auth
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -26,46 +43,51 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Login
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bandpilot.app.audio.LocalSoundFeedback
 import com.bandpilot.app.data.remote.NextAuthStepDto
 import com.bandpilot.app.di.AppContainer
+import com.bandpilot.app.ui.components.BandPilotBrandMark
 import com.bandpilot.app.ui.components.BandPilotButton
 import com.bandpilot.app.ui.components.BandPilotOutlinedButton
 import com.bandpilot.app.ui.components.BandPilotTextButton
@@ -139,7 +161,7 @@ fun AuthScreen(
                 .widthIn(max = 560.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(top = 24.dp, bottom = 32.dp),
+                .padding(top = 24.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -154,7 +176,6 @@ fun AuthScreen(
                 Surface(
                     color = ieltsColors.highlightGrammarBg,
                     shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, ieltsColors.bandLow.copy(alpha = 0.4f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -171,7 +192,6 @@ fun AuthScreen(
                 Surface(
                     color = ieltsColors.highlightVocabBg,
                     shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, ieltsColors.bandHigh.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -219,49 +239,27 @@ private fun AuthHeroHeader(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(64.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        listOf(
-                            ieltsColors.aiGlow.copy(alpha = 0.25f),
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                            Color.Transparent
-                        )
-                    )
-                ),
-            contentAlignment = Alignment.Center
+        Surface(
+            shape = CircleShape,
+            color = ieltsColors.authCardSurface,
+            modifier = Modifier.size(64.dp)
         ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, ieltsColors.borderSubtle),
-                modifier = Modifier.size(52.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = if (isMfaPending) Icons.Outlined.Security else Icons.Outlined.Shield,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
+            Box(contentAlignment = Alignment.Center) {
+                BandPilotBrandMark(size = 38.dp)
             }
         }
 
         Text(
-            text = "BandPilot",
+            text = "Abend",
             style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.onBackground
         )
         Text(
             text = if (isMfaPending) {
-                "Complete 2-step MFA verification to unlock Writing, Speaking & saved band history"
+                "Enter your verification code to activate your Abend workspace"
             } else {
-                "Sign in with Google, Email, or Phone OTP to sync your band scores, mocks & awards"
+                "Pick one method below — only one is required to enter"
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -277,10 +275,12 @@ private fun AuthHeroHeader(
                     label = if (emailVerified) "Email Verified" else "Email Pending",
                     verified = emailVerified
                 )
-                VerificationPill(
-                    label = if (phoneVerified) "Phone Verified" else "Phone Pending",
-                    verified = phoneVerified
-                )
+                if (phoneVerified) {
+                    VerificationPill(
+                        label = "Phone Linked",
+                        verified = true
+                    )
+                }
             }
         }
     }
@@ -294,11 +294,7 @@ private fun VerificationPill(
     val ieltsColors = MaterialTheme.ieltsColors
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = if (verified) ieltsColors.highlightVocabBg else MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (verified) ieltsColors.bandHigh.copy(alpha = 0.45f) else ieltsColors.borderSubtle
-        )
+        color = if (verified) ieltsColors.accentWellSurface else ieltsColors.authTrackSurface
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -317,6 +313,165 @@ private fun VerificationPill(
                 color = if (verified) ieltsColors.bandHigh else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.SemiBold
             )
+        }
+    }
+}
+
+private data class AuthSegmentOption<T>(
+    val value: T,
+    val label: String,
+    val icon: ImageVector? = null,
+    val testTag: String? = null
+)
+
+/**
+ * Borderless flat dark pill-style animated sliding segmented control with a
+ * spring-damped curvy black active thumb and horizontal swipe/tap selection.
+ */
+@Composable
+private fun <T> SlidingPillSegmentedControl(
+    options: List<AuthSegmentOption<T>>,
+    selectedValue: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    height: Dp = 52.dp
+) {
+    val ieltsColors = MaterialTheme.ieltsColors
+    val sound = LocalSoundFeedback.current
+    val selectedIndex = options.indexOfFirst { it.value == selectedValue }.coerceAtLeast(0)
+    val count = options.size.coerceAtLeast(1)
+    val currentOnSelect by rememberUpdatedState(onSelect)
+
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = ieltsColors.authTrackSurface,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(RoundedCornerShape(999.dp))
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(4.dp)
+        ) {
+            val segmentWidth = maxWidth / count
+            val density = LocalDensity.current
+            val segmentWidthPx = with(density) { segmentWidth.toPx() }.coerceAtLeast(1f)
+            var dragIndexOverride by remember { mutableFloatStateOf(-1f) }
+            val currentIndexFloat = if (dragIndexOverride >= 0f) dragIndexOverride else selectedIndex.toFloat()
+
+            val targetThumbOffset = segmentWidth * currentIndexFloat.coerceIn(0f, (count - 1).toFloat())
+            val animatedOffset by animateDpAsState(
+                targetValue = targetThumbOffset,
+                animationSpec = if (dragIndexOverride >= 0f) {
+                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessHigh)
+                } else {
+                    spring(dampingRatio = 0.86f, stiffness = 340f)
+                },
+                label = "auth_segmented_thumb_offset"
+            )
+
+            // Curvy pure-black sliding pill thumb with no border or reflection.
+            Box(
+                modifier = Modifier
+                    .offset(x = animatedOffset)
+                    .width(segmentWidth)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(ieltsColors.authThumbSurface)
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(options, selectedIndex, segmentWidthPx) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { offset ->
+                                dragIndexOverride = (offset.x / segmentWidthPx - 0.5f)
+                                    .coerceIn(0f, (count - 1).toFloat())
+                            },
+                            onHorizontalDrag = { _, dragAmount ->
+                                val next = (if (dragIndexOverride >= 0f) dragIndexOverride else selectedIndex.toFloat()) +
+                                    (dragAmount / segmentWidthPx)
+                                dragIndexOverride = next.coerceIn(0f, (count - 1).toFloat())
+                            },
+                            onDragEnd = {
+                                val snapped = kotlin.math.round(dragIndexOverride)
+                                    .toInt()
+                                    .coerceIn(0, count - 1)
+                                dragIndexOverride = -1f
+                                val picked = options[snapped].value
+                                if (picked != selectedValue) {
+                                    sound.playTabChange()
+                                    currentOnSelect(picked)
+                                }
+                            },
+                            onDragCancel = {
+                                dragIndexOverride = -1f
+                            }
+                        )
+                    },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                options.forEachIndexed { idx, option ->
+                    val isSelected = idx == selectedIndex
+                    val textColor by animateColorAsState(
+                        targetValue = if (isSelected) MaterialTheme.colorScheme.onBackground else ieltsColors.textMuted,
+                        animationSpec = tween(durationMillis = 180),
+                        label = "segment_text_color_$idx"
+                    )
+                    val iconTint by animateColorAsState(
+                        targetValue = if (isSelected) ieltsColors.dockActiveLime else ieltsColors.textMuted,
+                        animationSpec = tween(durationMillis = 180),
+                        label = "segment_icon_color_$idx"
+                    )
+                    val itemInteraction = remember(option.label) { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(999.dp))
+                            .let { mod ->
+                                val tag = option.testTag
+                                if (tag != null) mod.testTag(tag) else mod
+                            }
+                            .clickable(
+                                interactionSource = itemInteraction,
+                                indication = null
+                            ) {
+                                if (!isSelected) {
+                                    sound.playTabChange()
+                                    onSelect(option.value)
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        ) {
+                            if (option.icon != null) {
+                                Icon(
+                                    imageVector = option.icon,
+                                    contentDescription = null,
+                                    tint = iconTint,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            Text(
+                                text = option.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = textColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -346,227 +501,303 @@ private fun PrimarySignInCard(
     }
 
     Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.dp, ieltsColors.borderSubtle),
+        color = ieltsColors.authCardSurface,
+        shape = RoundedCornerShape(24.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                val tabs = listOf(
-                    AuthPrimaryTab.EMAIL to "Email",
-                    AuthPrimaryTab.GOOGLE to "Google",
-                    AuthPrimaryTab.PHONE to "Phone OTP"
-                )
-                tabs.forEachIndexed { idx, (tab, title) ->
-                    SegmentedButton(
-                        selected = state.selectedTab == tab,
-                        onClick = { onSelectTab(tab) },
-                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = tabs.size),
-                        modifier = Modifier.testTag("auth_tab_${tab.name.lowercase()}")
-                    ) {
-                        Text(title, maxLines = 1)
-                    }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(ieltsColors.bandHigh)
+                    )
+                    Text(
+                        text = "Only one sign-in method required to enter",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Medium
+                    )
                 }
+
+                SlidingPillSegmentedControl(
+                    options = listOf(
+                        AuthSegmentOption(
+                            value = AuthPrimaryTab.EMAIL,
+                            label = "Email",
+                            icon = Icons.Outlined.Email,
+                            testTag = "auth_tab_email"
+                        ),
+                        AuthSegmentOption(
+                            value = AuthPrimaryTab.GOOGLE,
+                            label = "Google",
+                            icon = Icons.Outlined.AccountCircle,
+                            testTag = "auth_tab_google"
+                        ),
+                        AuthSegmentOption(
+                            value = AuthPrimaryTab.PHONE,
+                            label = "Phone OTP",
+                            icon = Icons.Outlined.PhoneAndroid,
+                            testTag = "auth_tab_phone"
+                        )
+                    ),
+                    selectedValue = state.selectedTab,
+                    onSelect = onSelectTab,
+                    modifier = Modifier.testTag("auth_method_sliding_switcher")
+                )
             }
 
-            when (state.selectedTab) {
-                AuthPrimaryTab.EMAIL -> {
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        SegmentedButton(
-                            selected = state.emailMode == EmailAuthMode.SIGN_IN,
-                            onClick = { onSelectEmailMode(EmailAuthMode.SIGN_IN) },
-                            shape = SegmentedButtonDefaults.itemShape(0, 2)
-                        ) {
-                            Text("Sign In")
-                        }
-                        SegmentedButton(
-                            selected = state.emailMode == EmailAuthMode.REGISTER,
-                            onClick = { onSelectEmailMode(EmailAuthMode.REGISTER) },
-                            shape = SegmentedButtonDefaults.itemShape(1, 2),
-                            modifier = Modifier.testTag("auth_mode_register")
-                        ) {
-                            Text("Create Account")
-                        }
-                    }
-
-                    if (state.emailMode == EmailAuthMode.REGISTER) {
-                        OutlinedTextField(
-                            value = fullName,
-                            onValueChange = { fullName = it },
-                            label = { Text("Full Name") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = authTextFieldColors(),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("auth_name_field")
+            AnimatedContent(
+                targetState = state.selectedTab,
+                transitionSpec = {
+                    val forward = targetState.ordinal >= initialState.ordinal
+                    val slideIn = slideInHorizontally(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMediumLow
                         )
-                    }
-
-                    OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        label = { Text("Email Address") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                        leadingIcon = { Icon(Icons.Outlined.Email, contentDescription = null) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = authTextFieldColors(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("auth_email_field")
-                    )
-
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text("Password") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = authTextFieldColors(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("auth_password_field")
-                    )
-
-                    BandPilotButton(
-                        onClick = { onSubmitEmailAuth(fullName, email, password) },
-                        enabled = !state.isLoading,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("auth_submit_btn"),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        if (state.isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary
+                    ) { width -> if (forward) width / 5 else -width / 5 } + fadeIn(tween(180))
+                    val slideOut = slideOutHorizontally(
+                        animationSpec = tween(150)
+                    ) { width -> if (forward) -width / 6 else width / 6 } + fadeOut(tween(140))
+                    (slideIn togetherWith slideOut).using(SizeTransform(clip = false))
+                },
+                label = "auth_method_content_transition"
+            ) { tab ->
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    when (tab) {
+                        AuthPrimaryTab.EMAIL -> {
+                            SlidingPillSegmentedControl(
+                                options = listOf(
+                                    AuthSegmentOption(
+                                        value = EmailAuthMode.SIGN_IN,
+                                        label = "Sign In"
+                                    ),
+                                    AuthSegmentOption(
+                                        value = EmailAuthMode.REGISTER,
+                                        label = "Create Account",
+                                        testTag = "auth_mode_register"
+                                    )
+                                ),
+                                selectedValue = state.emailMode,
+                                onSelect = onSelectEmailMode,
+                                height = 44.dp
                             )
-                            Spacer(Modifier.width(10.dp))
+
+                            if (state.emailMode == EmailAuthMode.REGISTER) {
+                                OutlinedTextField(
+                                    value = fullName,
+                                    onValueChange = { fullName = it },
+                                    label = { Text("Full Name") },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = authTextFieldColors(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("auth_name_field")
+                                )
+                            }
+
+                            OutlinedTextField(
+                                value = email,
+                                onValueChange = { email = it },
+                                label = { Text("Email Address") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                                leadingIcon = { Icon(Icons.Outlined.Email, contentDescription = null) },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = authTextFieldColors(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("auth_email_field")
+                            )
+
+                            OutlinedTextField(
+                                value = password,
+                                onValueChange = { password = it },
+                                label = { Text("Password") },
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = authTextFieldColors(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("auth_password_field")
+                            )
+
+                            BandPilotButton(
+                                onClick = { onSubmitEmailAuth(fullName, email, password) },
+                                enabled = !state.isLoading,
+                                colors = authPrimaryButtonColors(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                                    .testTag("auth_submit_btn"),
+                                shape = RoundedCornerShape(999.dp)
+                            ) {
+                                if (state.isLoading) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp,
+                                        color = ieltsColors.tactileButtonContent
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                }
+                                Text(
+                                    text = if (state.emailMode == EmailAuthMode.REGISTER) {
+                                        "Create Account & Verify Email"
+                                    } else {
+                                        "Sign In to Abend"
+                                    },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
-                        Text(
-                            text = if (state.emailMode == EmailAuthMode.REGISTER) {
-                                "Create Account & Verify Email"
+
+                        AuthPrimaryTab.GOOGLE -> {
+                            Surface(
+                                color = ieltsColors.authTrackSurface,
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = "One-Tap Google Sign-In",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "All OAuth credentials remain secured on the Abend server. Continue directly into your workspace with your persistent Auth UID.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            BandPilotButton(
+                                onClick = onLaunchGoogleOAuth,
+                                enabled = !state.isLoading,
+                                colors = authPrimaryButtonColors(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                                    .testTag("auth_google_btn"),
+                                shape = RoundedCornerShape(999.dp)
+                            ) {
+                                Icon(Icons.AutoMirrored.Outlined.Login, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = "Continue with Google",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        AuthPrimaryTab.PHONE -> {
+                            Surface(
+                                color = ieltsColors.authTrackSurface,
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "Sign in or register directly with your phone number — one SMS code unlocks your Abend workspace.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(14.dp)
+                                )
+                            }
+
+                            OutlinedTextField(
+                                value = phone,
+                                onValueChange = { phone = it },
+                                label = { Text("Phone Number (E.164)") },
+                                placeholder = { Text("e.g. +14155550199") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                leadingIcon = { Icon(Icons.Outlined.PhoneAndroid, contentDescription = null) },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = authTextFieldColors(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("auth_phone_field")
+                            )
+
+                            if (!state.phoneLoginChallengeSent) {
+                                BandPilotButton(
+                                    onClick = { onStartPhoneLogin(phone) },
+                                    enabled = !state.isLoading,
+                                    colors = authPrimaryButtonColors(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp)
+                                        .testTag("auth_send_otp_btn"),
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
+                                    Text(
+                                        text = "Send SMS OTP",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             } else {
-                                "Sign In & Continue to MFA"
-                            },
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-                }
-
-                AuthPrimaryTab.GOOGLE -> {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, ieltsColors.borderSubtle),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = "Server-Mediated Google OAuth",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "All OAuth secrets stay safely on the BandPilot server. After Google confirmation, you'll verify your phone OTP to unlock your persistent Auth UID.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    BandPilotButton(
-                        onClick = onLaunchGoogleOAuth,
-                        enabled = !state.isLoading,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("auth_google_btn"),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(Icons.AutoMirrored.Outlined.Login, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Continue with Google", style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-
-                AuthPrimaryTab.PHONE -> {
-                    Text(
-                        text = "Returning users who already linked a phone number can sign in with SMS OTP + Email verification.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedTextField(
-                        value = phone,
-                        onValueChange = { phone = it },
-                        label = { Text("Phone Number (E.164)") },
-                        placeholder = { Text("e.g. +14155550199") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        leadingIcon = { Icon(Icons.Outlined.PhoneAndroid, contentDescription = null) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = authTextFieldColors(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("auth_phone_field")
-                    )
-
-                    if (!state.phoneLoginChallengeSent) {
-                        BandPilotButton(
-                            onClick = { onStartPhoneLogin(phone) },
-                            enabled = !state.isLoading,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                                .testTag("auth_send_otp_btn"),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text("Send SMS OTP", style = MaterialTheme.typography.labelLarge)
-                        }
-                    } else {
-                        DevOtpPreviewBadge(code = state.activeChallenge?.devPreviewCode)
-                        OutlinedTextField(
-                            value = phoneOtp,
-                            onValueChange = { phoneOtp = it.take(6) },
-                            label = { Text("6-Digit SMS OTP Code") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = authTextFieldColors(),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("auth_otp_field")
-                        )
-                        BandPilotButton(
-                            onClick = { onVerifyPhoneLogin(phone, phoneOtp) },
-                            enabled = !state.isLoading && phoneOtp.length == 6,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                                .testTag("auth_verify_otp_btn"),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text("Verify SMS OTP", style = MaterialTheme.typography.labelLarge)
-                        }
-                        BandPilotTextButton(
-                            onClick = { onStartPhoneLogin(phone) },
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
-                        ) {
-                            Text("Resend SMS Code")
+                                DevOtpPreviewBadge(code = state.activeChallenge?.devPreviewCode)
+                                OutlinedTextField(
+                                    value = phoneOtp,
+                                    onValueChange = { phoneOtp = it.take(6) },
+                                    label = { Text("6-Digit SMS OTP Code") },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = authTextFieldColors(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("auth_otp_field")
+                                )
+                                BandPilotButton(
+                                    onClick = { onVerifyPhoneLogin(phone, phoneOtp) },
+                                    enabled = !state.isLoading && phoneOtp.length == 6,
+                                    colors = authPrimaryButtonColors(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp)
+                                        .testTag("auth_verify_otp_btn"),
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
+                                    Text(
+                                        text = "Verify & Unlock Abend",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                BandPilotTextButton(
+                                    onClick = { onStartPhoneLogin(phone) },
+                                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                                ) {
+                                    Text(
+                                        text = "Resend SMS Code",
+                                        color = ieltsColors.bandHigh
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -602,9 +833,8 @@ private fun MfaVerificationCard(
     }
 
     Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.dp, ieltsColors.borderSubtle),
+        color = ieltsColors.authCardSurface,
+        shape = RoundedCornerShape(24.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -618,7 +848,7 @@ private fun MfaVerificationCard(
                 Icon(
                     imageVector = if (isEmailStep) Icons.Outlined.MarkEmailRead else Icons.Outlined.PhoneAndroid,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = ieltsColors.bandHigh
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -667,22 +897,29 @@ private fun MfaVerificationCard(
                 BandPilotButton(
                     onClick = { onVerifyEmailOtp(otpCode) },
                     enabled = !state.isLoading && otpCode.length == 6,
+                    colors = authPrimaryButtonColors(),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
+                        .height(52.dp)
                         .testTag("auth_verify_otp_btn"),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(999.dp)
                 ) {
-                    Text("Verify Email Code", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        "Verify Email Code",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
 
                 BandPilotOutlinedButton(
                     onClick = onResendEmailOtp,
                     enabled = !state.isLoading,
+                    colors = authSecondaryButtonColors(),
+                    border = null,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp),
-                    shape = RoundedCornerShape(12.dp)
+                        .height(46.dp),
+                    shape = RoundedCornerShape(999.dp)
                 ) {
                     Text("Resend Email Code")
                 }
@@ -717,11 +954,13 @@ private fun MfaVerificationCard(
                     BandPilotOutlinedButton(
                         onClick = { onSendPhoneMfaOtp(phoneInput) },
                         enabled = !state.isLoading,
+                        colors = authSecondaryButtonColors(),
+                        border = null,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(46.dp)
                             .testTag("auth_send_otp_btn"),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(999.dp)
                     ) {
                         Text(
                             if (state.activeChallenge == null) "Send SMS OTP" else "Resend SMS OTP"
@@ -737,7 +976,7 @@ private fun MfaVerificationCard(
                         label = { Text("6-Digit SMS OTP Code") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         colors = authTextFieldColors(),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -746,20 +985,28 @@ private fun MfaVerificationCard(
                     BandPilotButton(
                         onClick = { onVerifyPhoneMfaOtp(phoneInput, otpCode) },
                         enabled = !state.isLoading && otpCode.length == 6,
+                        colors = authPrimaryButtonColors(),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(50.dp)
+                            .height(52.dp)
                             .testTag("auth_verify_otp_btn"),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(999.dp)
                     ) {
-                        Text("Verify & Unlock BandPilot", style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            "Verify & Unlock Abend",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                     if (step == NextAuthStepDto.VERIFY_PHONE_OTP) {
                         BandPilotTextButton(
                             onClick = { onSendPhoneMfaOtp(null) },
                             modifier = Modifier.align(Alignment.CenterHorizontally)
                         ) {
-                            Text("Resend SMS OTP")
+                            Text(
+                                "Resend SMS OTP",
+                                color = ieltsColors.bandHigh
+                            )
                         }
                     }
                 }
@@ -783,9 +1030,8 @@ private fun DevOtpPreviewBadge(code: String?) {
     if (code.isNullOrBlank()) return
     val ieltsColors = MaterialTheme.ieltsColors
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = ieltsColors.authTrackSurface,
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, ieltsColors.aiGlow.copy(alpha = 0.45f)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("auth_dev_code_chip")
@@ -801,9 +1047,24 @@ private fun DevOtpPreviewBadge(code: String?) {
 }
 
 @Composable
+private fun authPrimaryButtonColors() = ButtonDefaults.buttonColors(
+    containerColor = MaterialTheme.ieltsColors.tactileButtonSurface,
+    contentColor = MaterialTheme.ieltsColors.tactileButtonContent,
+    disabledContainerColor = MaterialTheme.ieltsColors.tactileButtonSurface.copy(alpha = 0.45f),
+    disabledContentColor = MaterialTheme.ieltsColors.textMuted
+)
+
+@Composable
+private fun authSecondaryButtonColors() = ButtonDefaults.outlinedButtonColors(
+    containerColor = MaterialTheme.ieltsColors.authTrackSurface,
+    contentColor = MaterialTheme.colorScheme.onSurface
+)
+
+@Composable
 private fun authTextFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = MaterialTheme.colorScheme.primary,
-    unfocusedBorderColor = MaterialTheme.ieltsColors.borderSubtle,
-    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+    focusedBorderColor = MaterialTheme.ieltsColors.bandHigh.copy(alpha = 0.55f),
+    unfocusedBorderColor = Color.Transparent,
+    focusedContainerColor = MaterialTheme.ieltsColors.authTrackSurface,
+    unfocusedContainerColor = MaterialTheme.ieltsColors.authTrackSurface,
+    cursorColor = MaterialTheme.ieltsColors.bandHigh
 )

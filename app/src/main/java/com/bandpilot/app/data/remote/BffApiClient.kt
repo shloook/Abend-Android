@@ -48,7 +48,8 @@ interface BffGateway {
     suspend fun startPhoneLogin(phone: String): PhoneLoginStartResponseDto
     suspend fun verifyPhoneLogin(challengeId: String?, phone: String, code: String): AuthPayloadDto
     suspend fun fetchAuthMe(tokenOverride: String? = null): AuthPayloadDto
-    suspend fun sendEmailVerificationCode(): OtpChallengeDto
+    suspend fun startGoogleLink(): GoogleLinkStartResponseDto
+    suspend fun sendEmailVerificationCode(email: String? = null): OtpChallengeDto
     suspend fun verifyEmailCode(challengeId: String?, code: String): AuthPayloadDto
     suspend fun sendPhoneOtp(phone: String?): OtpChallengeDto
     suspend fun verifyPhoneOtp(challengeId: String?, phone: String?, code: String): AuthPayloadDto
@@ -164,9 +165,17 @@ class BffApiClient(
         }
     }
 
-    override suspend fun sendEmailVerificationCode(): OtpChallengeDto = executeJson {
+    override suspend fun startGoogleLink(): GoogleLinkStartResponseDto = executeJson {
+        httpClient.post("$cleanBase/api/auth/google/link-start") {
+            applyAuthHeaders()
+        }
+    }
+
+    override suspend fun sendEmailVerificationCode(email: String?): OtpChallengeDto = executeJson {
         httpClient.post("$cleanBase/api/auth/email/send") {
             applyAuthHeaders()
+            contentType(ContentType.Application.Json)
+            setBody(EmailSendRequestDto(email = email))
         }
     }
 
@@ -298,13 +307,13 @@ class BffApiClient(
             block()
         } catch (io: IOException) {
             throw BffApiException.NetworkUnavailable(
-                "Unable to reach BandPilot server at $cleanBase. Check your connection and retry.",
+                "Unable to reach Abend server at $cleanBase. Check your connection and retry.",
                 io
             )
         } catch (t: Throwable) {
             if (t is BffApiException) throw t
             throw BffApiException.NetworkUnavailable(
-                t.message ?: "Request failed before reaching the BandPilot server.",
+                t.message ?: "Request failed before reaching the Abend server.",
                 t
             )
         }

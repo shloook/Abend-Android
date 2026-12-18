@@ -28,7 +28,7 @@ data class AuthConfigDto(
     val paywallEnabled: Boolean = false,
     val googleOAuthConfigured: Boolean = false,
     val devLocalAuthEnabled: Boolean = false,
-    val mfaPolicy: String = "EMAIL_OR_GOOGLE_PLUS_PHONE_OTP"
+    val mfaPolicy: String = "SINGLE_PRIMARY_METHOD_WITH_OPTIONAL_RECOVERY"
 )
 
 @Serializable
@@ -106,9 +106,19 @@ data class PhoneLoginVerifyRequestDto(
 )
 
 @Serializable
+data class EmailSendRequestDto(
+    val email: String? = null
+)
+
+@Serializable
 data class OtpVerifyRequestDto(
     val challengeId: String? = null,
     val code: String
+)
+
+@Serializable
+data class GoogleLinkStartResponseDto(
+    val authorizeUrl: String
 )
 
 @Serializable

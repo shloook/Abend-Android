@@ -39,7 +39,8 @@ data class UserEntitlementState(
     val signedInName: String? = null,
     val signedInEmail: String? = null,
     val profilePhotoPath: String? = null,
-    val seenRewardIds: Set<String> = emptySet()
+    val seenRewardIds: Set<String> = emptySet(),
+    val recoveryPromptDismissed: Boolean = false
 ) {
     val isSignedIn: Boolean
         get() = !authUid.isNullOrBlank() && !sessionToken.isNullOrBlank()
@@ -47,15 +48,28 @@ data class UserEntitlementState(
     val isFullyVerified: Boolean
         get() = isSignedIn &&
             mfaVerified &&
-            emailVerified &&
-            phoneVerified &&
+            (emailVerified || phoneVerified || googleLinked) &&
             nextAuthStep == NextAuthStepDto.NONE
+
+    val linkedMethodsCount: Int
+        get() = listOf(emailVerified, phoneVerified, googleLinked).count { it }
+
+    val recoveryHealthPercent: Int
+        get() = when (linkedMethodsCount) {
+            0 -> 0
+            1 -> 33
+            2 -> 67
+            else -> 100
+        }
+
+    val needsRecoveryEnrichment: Boolean
+        get() = isFullyVerified && linkedMethodsCount < 3
 
     val profileInitial: String
         get() {
             val source = signedInName?.trim()?.takeIf { it.isNotEmpty() }
                 ?: signedInEmail?.trim()?.takeIf { it.isNotEmpty() }
-                ?: return "B"
+                ?: return "A"
             return source.first().uppercaseChar().toString()
         }
 
@@ -112,6 +126,7 @@ interface UserPreferencesRepository {
     suspend fun signOutUser() = Unit
     suspend fun setProfilePhotoPath(path: String?) = Unit
     suspend fun markRewardSeen(rewardId: String) = Unit
+    suspend fun setRecoveryPromptDismissed(dismissed: Boolean) = Unit
     suspend fun resetFreeTrialsForDebug()
 }
 
@@ -148,7 +163,8 @@ class DataStoreUserPreferencesRepository(
             signedInName = prefs[KEY_SIGNED_IN_NAME],
             signedInEmail = prefs[KEY_SIGNED_IN_EMAIL],
             profilePhotoPath = prefs[KEY_PROFILE_PHOTO_PATH],
-            seenRewardIds = prefs[KEY_SEEN_REWARD_IDS] ?: emptySet()
+            seenRewardIds = prefs[KEY_SEEN_REWARD_IDS] ?: emptySet(),
+            recoveryPromptDismissed = prefs[KEY_RECOVERY_PROMPT_DISMISSED] ?: false
         )
     }
 
@@ -268,6 +284,7 @@ class DataStoreUserPreferencesRepository(
             prefs.remove(KEY_PROFILE_PHOTO_PATH)
             prefs.remove(KEY_TARGET_BAND)
             prefs.remove(KEY_SEEN_REWARD_IDS)
+            prefs.remove(KEY_RECOVERY_PROMPT_DISMISSED)
         }
     }
 
@@ -288,6 +305,12 @@ class DataStoreUserPreferencesRepository(
             if (!current.contains(rewardId)) {
                 prefs[KEY_SEEN_REWARD_IDS] = current + rewardId
             }
+        }
+    }
+
+    override suspend fun setRecoveryPromptDismissed(dismissed: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[KEY_RECOVERY_PROMPT_DISMISSED] = dismissed
         }
     }
 
@@ -321,5 +344,6 @@ class DataStoreUserPreferencesRepository(
         val KEY_SIGNED_IN_EMAIL = stringPreferencesKey("signed_in_email")
         val KEY_PROFILE_PHOTO_PATH = stringPreferencesKey("profile_photo_path")
         val KEY_SEEN_REWARD_IDS = stringSetPreferencesKey("seen_reward_ids")
+        val KEY_RECOVERY_PROMPT_DISMISSED = booleanPreferencesKey("recovery_prompt_dismissed")
     }
 }

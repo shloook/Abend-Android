@@ -84,9 +84,9 @@ class BffSessionCoordinator(
         } catch (_: BffApiException.Unauthenticated) {
             purgeLocalSession()
         } catch (net: BffApiException.NetworkUnavailable) {
-            _bootstrapError.value = net.message ?: "Unable to connect to BandPilot server. Tap Retry."
+            _bootstrapError.value = net.message ?: "Unable to connect to Abend server. Tap Retry."
         } catch (err: Throwable) {
-            _bootstrapError.value = err.message ?: "Unable to refresh your account from BandPilot server."
+            _bootstrapError.value = err.message ?: "Unable to refresh your account from Abend server."
         }
     }
 
@@ -139,9 +139,13 @@ class BffSessionCoordinator(
         bffGateway.verifyPhoneLogin(challengeId, phone, code)
     }
 
-    suspend fun resendEmailVerification(): OtpChallengeDto =
+    suspend fun startGoogleLinkUrl(): String = executeProtected {
+        bffGateway.startGoogleLink().authorizeUrl
+    }
+
+    suspend fun resendEmailVerification(email: String? = null): OtpChallengeDto =
         executeProtected {
-            val challenge = bffGateway.sendEmailVerificationCode()
+            val challenge = bffGateway.sendEmailVerificationCode(email)
             _activeChallenge.value = challenge
             challenge
         }
@@ -170,6 +174,10 @@ class BffSessionCoordinator(
         payload
     }
 
+    suspend fun dismissRecoveryPrompt() {
+        preferencesRepository.setRecoveryPromptDismissed(true)
+    }
+
     suspend fun refreshBootstrap(): BootstrapPayloadDto =
         executeProtected {
             _isSyncing.value = true
@@ -180,7 +188,7 @@ class BffSessionCoordinator(
                 payload
             } catch (t: Throwable) {
                 if (t !is BffApiException.Unauthenticated && t !is BffApiException.MfaRequired) {
-                    _bootstrapError.value = t.message ?: "Unable to sync data from BandPilot server."
+                    _bootstrapError.value = t.message ?: "Unable to sync data from Abend server."
                 }
                 throw t
             } finally {

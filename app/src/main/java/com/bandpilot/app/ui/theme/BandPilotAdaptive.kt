@@ -341,9 +341,9 @@ data class BandPilotWindowSpec(
 
     val bottomDockClearance: Dp
         get() = when (tier) {
-            BandPilotWidthTier.COMPACT -> 104.dp
-            BandPilotWidthTier.MEDIUM -> 126.dp
-            BandPilotWidthTier.EXPANDED -> 136.dp
+            BandPilotWidthTier.COMPACT -> 82.dp
+            BandPilotWidthTier.MEDIUM -> 100.dp
+            BandPilotWidthTier.EXPANDED -> 108.dp
         }
 }
 

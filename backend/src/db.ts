@@ -56,6 +56,17 @@ export interface ChallengeRow {
   createdAtMs: number;
 }
 
+export interface PhoneLoginChallengeRow {
+  challengeId: string;
+  phoneE164: string;
+  codeHash: string;
+  attempts: number;
+  maxAttempts: number;
+  expiresAtMs: number;
+  consumedAtMs: number | null;
+  createdAtMs: number;
+}
+
 export interface AttemptRow {
   id: number;
   authUid: string;
@@ -157,9 +168,31 @@ export class BffDatabase {
         email TEXT NOT NULL,
         display_name TEXT NOT NULL,
         avatar_url TEXT,
+        link_auth_uid TEXT,
         expires_at_ms INTEGER NOT NULL,
         consumed_at_ms INTEGER
       );
+
+      CREATE TABLE IF NOT EXISTS oauth_link_intents (
+        link_token TEXT PRIMARY KEY,
+        auth_uid TEXT NOT NULL REFERENCES users(auth_uid) ON DELETE CASCADE,
+        expires_at_ms INTEGER NOT NULL,
+        consumed_at_ms INTEGER
+      );
+
+      CREATE TABLE IF NOT EXISTS phone_login_challenges (
+        challenge_id TEXT PRIMARY KEY,
+        phone_e164 TEXT NOT NULL,
+        code_hash TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        max_attempts INTEGER NOT NULL DEFAULT 5,
+        expires_at_ms INTEGER NOT NULL,
+        consumed_at_ms INTEGER,
+        created_at_ms INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_phone_login_challenges_phone
+        ON phone_login_challenges(phone_e164, created_at_ms DESC);
 
       CREATE TABLE IF NOT EXISTS attempts (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -220,6 +253,11 @@ export class BffDatabase {
 
       CREATE INDEX IF NOT EXISTS idx_prompts_kind_order ON prompts(kind, sort_order);
     `);
+
+    const oauthCols = this.sqlite.prepare("PRAGMA table_info(oauth_tickets)").all() as Array<{ name: string }>;
+    if (!oauthCols.some((c) => c.name === "link_auth_uid")) {
+      this.sqlite.exec("ALTER TABLE oauth_tickets ADD COLUMN link_auth_uid TEXT;");
+    }
 
     const countRow = this.sqlite.prepare("SELECT COUNT(*) AS cnt FROM prompts").get() as { cnt: number };
     if ((countRow?.cnt ?? 0) === 0) {
@@ -359,30 +397,45 @@ export class BffDatabase {
     authUid: string,
     googleSub: string,
     displayName: string | null,
-    avatarUrl: string | null
+    avatarUrl: string | null,
+    email?: string | null
   ): UserRow {
     const now = Date.now();
     const existing = this.findUserByAuthUid(authUid);
     const nextName =
-      existing && existing.displayName && existing.displayName !== "Learner"
+      existing &&
+        existing.displayName &&
+        existing.displayName !== "Learner" &&
+        existing.displayName !== "Abend Learner"
         ? existing.displayName
-        : displayName || "Learner";
+        : displayName || "Abend Learner";
     const nextAvatar = existing?.avatarDataUrl || avatarUrl;
     this.sqlite
       .prepare(
         `UPDATE users
-         SET google_sub = ?, email_verified = 1, display_name = ?, avatar_data_url = COALESCE(avatar_data_url, ?), updated_at_ms = ?
+         SET google_sub = ?,
+             primary_email = COALESCE(primary_email, ?),
+             email_verified = 1,
+             display_name = ?,
+             avatar_data_url = COALESCE(avatar_data_url, ?),
+             updated_at_ms = ?
          WHERE auth_uid = ?`
       )
-      .run(googleSub, nextName, nextAvatar, now, authUid);
+      .run(googleSub, email ?? null, nextName, nextAvatar, now, authUid);
     return this.findUserByAuthUid(authUid)!;
   }
 
-  markEmailVerified(authUid: string): UserRow {
+  markEmailVerified(authUid: string, verifiedEmail?: string): UserRow {
     const now = Date.now();
     this.sqlite
-      .prepare("UPDATE users SET email_verified = 1, updated_at_ms = ? WHERE auth_uid = ?")
-      .run(now, authUid);
+      .prepare(
+        `UPDATE users
+         SET primary_email = COALESCE(?, primary_email),
+             email_verified = 1,
+             updated_at_ms = ?
+         WHERE auth_uid = ?`
+      )
+      .run(verifiedEmail ?? null, now, authUid);
     return this.findUserByAuthUid(authUid)!;
   }
 
@@ -468,7 +521,7 @@ export class BffDatabase {
     expiresAtMs: number;
   }): SessionRow {
     const now = Date.now();
-    const mfaVerified = params.emailFactorVerified && params.phoneFactorVerified;
+    const mfaVerified = params.emailFactorVerified || params.phoneFactorVerified;
     this.sqlite
       .prepare(
         `INSERT INTO user_sessions (
@@ -516,7 +569,7 @@ export class BffDatabase {
     emailFactorVerified: boolean,
     phoneFactorVerified: boolean
   ): SessionRow {
-    const mfaVerified = emailFactorVerified && phoneFactorVerified;
+    const mfaVerified = emailFactorVerified || phoneFactorVerified;
     this.sqlite
       .prepare(
         `UPDATE user_sessions
@@ -607,18 +660,97 @@ export class BffDatabase {
       .run(Date.now(), challengeId);
   }
 
+  createPhoneLoginChallenge(params: {
+    challengeId: string;
+    phoneE164: string;
+    codeHash: string;
+    ttlMs: number;
+  }): PhoneLoginChallengeRow {
+    const now = Date.now();
+    this.sqlite
+      .prepare(
+        `INSERT INTO phone_login_challenges (
+          challenge_id, phone_e164, code_hash, attempts, max_attempts,
+          expires_at_ms, consumed_at_ms, created_at_ms
+        ) VALUES (?, ?, ?, 0, 5, ?, NULL, ?)`
+      )
+      .run(params.challengeId, params.phoneE164, params.codeHash, now + params.ttlMs, now);
+    return this.findPhoneLoginChallengeById(params.challengeId)!;
+  }
+
+  findPhoneLoginChallengeById(challengeId: string): PhoneLoginChallengeRow | null {
+    const row = this.sqlite
+      .prepare("SELECT * FROM phone_login_challenges WHERE challenge_id = ? LIMIT 1")
+      .get(challengeId) as Record<string, unknown> | undefined;
+    if (!row) return null;
+    return {
+      challengeId: String(row.challenge_id),
+      phoneE164: String(row.phone_e164),
+      codeHash: String(row.code_hash),
+      attempts: Number(row.attempts),
+      maxAttempts: Number(row.max_attempts),
+      expiresAtMs: Number(row.expires_at_ms),
+      consumedAtMs: row.consumed_at_ms ? Number(row.consumed_at_ms) : null,
+      createdAtMs: Number(row.created_at_ms)
+    };
+  }
+
+  findLatestPendingPhoneLoginChallenge(phoneE164: string): PhoneLoginChallengeRow | null {
+    const row = this.sqlite
+      .prepare(
+        `SELECT challenge_id FROM phone_login_challenges
+         WHERE phone_e164 = ? AND consumed_at_ms IS NULL
+         ORDER BY created_at_ms DESC LIMIT 1`
+      )
+      .get(phoneE164) as { challenge_id: string } | undefined;
+    return row ? this.findPhoneLoginChallengeById(row.challenge_id) : null;
+  }
+
+  incrementPhoneLoginChallengeAttempt(challengeId: string): void {
+    this.sqlite
+      .prepare("UPDATE phone_login_challenges SET attempts = attempts + 1 WHERE challenge_id = ?")
+      .run(challengeId);
+  }
+
+  consumePhoneLoginChallenge(challengeId: string): void {
+    this.sqlite
+      .prepare("UPDATE phone_login_challenges SET consumed_at_ms = ? WHERE challenge_id = ?")
+      .run(Date.now(), challengeId);
+  }
+
+  saveOauthLinkIntent(linkToken: string, authUid: string, ttlMs = 10 * 60_000): void {
+    this.sqlite
+      .prepare(
+        `INSERT INTO oauth_link_intents (link_token, auth_uid, expires_at_ms, consumed_at_ms)
+         VALUES (?, ?, ?, NULL)`
+      )
+      .run(linkToken, authUid, Date.now() + ttlMs);
+  }
+
+  consumeOauthLinkIntent(linkToken: string): string | null {
+    const row = this.sqlite
+      .prepare("SELECT auth_uid, expires_at_ms FROM oauth_link_intents WHERE link_token = ? AND consumed_at_ms IS NULL LIMIT 1")
+      .get(linkToken) as { auth_uid: string; expires_at_ms: number } | undefined;
+    if (!row || Number(row.expires_at_ms) < Date.now()) return null;
+    this.sqlite
+      .prepare("UPDATE oauth_link_intents SET consumed_at_ms = ? WHERE link_token = ?")
+      .run(Date.now(), linkToken);
+    return String(row.auth_uid);
+  }
+
   saveOauthTicket(params: {
     ticket: string;
     googleSub: string;
     email: string;
     displayName: string;
     avatarUrl: string | null;
+    linkAuthUid?: string | null;
     ttlMs?: number;
   }): void {
     this.sqlite
       .prepare(
-        `INSERT INTO oauth_tickets (ticket, google_sub, email, display_name, avatar_url, expires_at_ms, consumed_at_ms)
-         VALUES (?, ?, ?, ?, ?, ?, NULL)`
+        `INSERT INTO oauth_tickets (ticket, google_sub, email, display_name, avatar_url, link_auth_uid, expires_at_ms, consumed_at_ms)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NULL)`
       )
       .run(
         params.ticket,
@@ -626,13 +758,14 @@ export class BffDatabase {
         params.email,
         params.displayName,
         params.avatarUrl,
+        params.linkAuthUid ?? null,
         Date.now() + (params.ttlMs ?? 5 * 60_000)
       );
   }
 
   consumeOauthTicket(
     ticket: string
-  ): { googleSub: string; email: string; displayName: string; avatarUrl: string | null } | null {
+  ): { googleSub: string; email: string; displayName: string; avatarUrl: string | null; linkAuthUid: string | null } | null {
     const row = this.sqlite
       .prepare("SELECT * FROM oauth_tickets WHERE ticket = ? AND consumed_at_ms IS NULL LIMIT 1")
       .get(ticket) as Record<string, unknown> | undefined;
@@ -643,7 +776,8 @@ export class BffDatabase {
       googleSub: String(row.google_sub),
       email: String(row.email),
       displayName: String(row.display_name),
-      avatarUrl: row.avatar_url ? String(row.avatar_url) : null
+      avatarUrl: row.avatar_url ? String(row.avatar_url) : null,
+      linkAuthUid: row.link_auth_uid ? String(row.link_auth_uid) : null
     };
   }
 

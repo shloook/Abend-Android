@@ -6,7 +6,7 @@ import com.bandpilot.app.ui.theme.DarkBorder
 import com.bandpilot.app.ui.theme.DarkTextMuted
 import com.bandpilot.app.ui.theme.EmeraldDark
 import com.bandpilot.app.ui.theme.IeltsExtendedColors
-import com.bandpilot.app.ui.theme.Indigo500
+import com.bandpilot.app.ui.theme.FitnessLimeDark
 import com.bandpilot.app.ui.theme.RoseDark
 import com.bandpilot.app.ui.theme.Sky400
 import com.bandpilot.app.ui.theme.bandScoreColor
@@ -59,7 +59,7 @@ class BandScoreMathTest {
             highlightVocabBg = EmeraldDark.copy(alpha = 0.14f),
             highlightCohesionBg = AmberDark.copy(alpha = 0.14f),
             highlightGrammarBg = RoseDark.copy(alpha = 0.14f),
-            highlightAiRewriteBg = Indigo500.copy(alpha = 0.15f)
+            highlightAiRewriteBg = FitnessLimeDark.copy(alpha = 0.15f)
         )
         assertEquals(EmeraldDark, bandScoreColor(9.0, colors))
         assertEquals(EmeraldDark, bandScoreColor(7.5, colors))

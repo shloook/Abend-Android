@@ -56,14 +56,14 @@ function maskPhone(phone: string | null): string | null {
 }
 
 function computeNextStep(user: UserRow, session: SessionRow): NextAuthStep {
-  if (!user.emailVerified || !session.emailFactorVerified) {
-    return session.authMethod === "phone_otp" && user.emailVerified ? "VERIFY_EMAIL_MFA" : "VERIFY_EMAIL";
+  if (session.mfaVerified && (session.emailFactorVerified || session.phoneFactorVerified)) {
+    return "NONE";
   }
-  if (!user.phoneVerified || !user.phoneE164) {
-    return "ENROLL_PHONE_OTP";
-  }
-  if (!session.phoneFactorVerified || !session.mfaVerified) {
+  if (session.authMethod === "phone_otp" && !session.phoneFactorVerified) {
     return "VERIFY_PHONE_OTP";
+  }
+  if (!user.emailVerified || !session.emailFactorVerified) {
+    return "VERIFY_EMAIL";
   }
   return "NONE";
 }
@@ -207,8 +207,13 @@ export function createBffApp(config: BffConfig, db: BffDatabase): Hono<{ Variabl
     await next();
   };
 
-  const issueEmailChallengeForUser = async (user: UserRow, purpose: "verify_email" = "verify_email") => {
-    if (!user.primaryEmail) {
+  const issueEmailChallengeForUser = async (
+    user: UserRow,
+    targetEmail?: string,
+    purpose: "verify_email" = "verify_email"
+  ) => {
+    const email = targetEmail || user.primaryEmail;
+    if (!email) {
       throw new Error("Account has no email address for verification.");
     }
     const challengeId = generateId("chl");
@@ -217,13 +222,13 @@ export function createBffApp(config: BffConfig, db: BffDatabase): Hono<{ Variabl
       challengeId,
       authUid: user.authUid,
       channel: "email",
-      destination: user.primaryEmail,
+      destination: email,
       purpose,
       codeHash: hashOtpCode(challengeId, code, config.sessionSecret),
       ttlMs: CHALLENGE_TTL_MS
     });
-    const dispatched = await dispatchEmailVerificationCode(config, user.primaryEmail, code);
-    return { challengeId, destination: maskEmail(user.primaryEmail), devPreviewCode: dispatched.devPreviewCode };
+    const dispatched = await dispatchEmailVerificationCode(config, email, code);
+    return { challengeId, destination: maskEmail(email), devPreviewCode: dispatched.devPreviewCode };
   };
 
   const issuePhoneChallengeForUser = async (
@@ -253,30 +258,27 @@ export function createBffApp(config: BffConfig, db: BffDatabase): Hono<{ Variabl
   ) => {
     const sessionId = generateId("ses");
     const expiresAtMs = Date.now() + SESSION_TTL_MS;
-    const tempJwt = signSessionJwt(
-      { sub: user.authUid, sid: sessionId, mfa: false, exp: Math.floor(expiresAtMs / 1000) },
+    const isVerifiedNow = authMethod === "google" || emailFactorVerified;
+    const jwt = signSessionJwt(
+      { sub: user.authUid, sid: sessionId, mfa: isVerifiedNow, exp: Math.floor(expiresAtMs / 1000) },
       config.sessionSecret
     );
     const session = db.createSession({
       sessionId,
       authUid: user.authUid,
-      tokenHash: sha256Hex(tempJwt),
+      tokenHash: sha256Hex(jwt),
       authMethod,
-      emailFactorVerified,
-      phoneFactorVerified: false,
+      emailFactorVerified: isVerifiedNow,
+      phoneFactorVerified: user.phoneVerified,
       expiresAtMs
     });
 
     const nextStep = computeNextStep(user, session);
     if (nextStep === "VERIFY_EMAIL") {
       const challenge = await issueEmailChallengeForUser(user);
-      return buildAuthPayload(config, user, session, tempJwt, { challenge });
+      return buildAuthPayload(config, user, session, jwt, { challenge });
     }
-    if (nextStep === "VERIFY_PHONE_OTP" && user.phoneE164) {
-      const challenge = await issuePhoneChallengeForUser(user.authUid, user.phoneE164, "mfa_phone_login");
-      return buildAuthPayload(config, user, session, tempJwt, { challenge });
-    }
-    return buildAuthPayload(config, user, session, tempJwt);
+    return buildAuthPayload(config, user, session, jwt);
   };
 
   // --- Public Routes ---
@@ -294,7 +296,7 @@ export function createBffApp(config: BffConfig, db: BffDatabase): Hono<{ Variabl
       paywallEnabled: false,
       googleOAuthConfigured: Boolean(config.googleClientId && config.googleClientSecret),
       devLocalAuthEnabled: config.allowDevLocalAuth,
-      mfaPolicy: "EMAIL_OR_GOOGLE_PLUS_PHONE_OTP"
+      mfaPolicy: "SINGLE_PRIMARY_METHOD_WITH_OPTIONAL_RECOVERY"
     })
   );
 
@@ -382,6 +384,7 @@ export function createBffApp(config: BffConfig, db: BffDatabase): Hono<{ Variabl
 
   app.get("/api/auth/google/start", (c) => {
     const redirectUri = c.req.query("redirect_uri") || "bandpilot://auth/callback";
+    const linkToken = c.req.query("link_token")?.trim() || "";
     if (!redirectUri.startsWith("bandpilot://auth/callback")) {
       return c.json({ error: "Invalid redirect_uri." }, 400);
     }
@@ -389,14 +392,14 @@ export function createBffApp(config: BffConfig, db: BffDatabase): Hono<{ Variabl
     const serverCallbackUrl = `${origin}/api/auth/google/callback`;
 
     if (config.googleClientId && config.googleClientSecret) {
-      const stateToken = generateOpaqueToken(16);
+      const statePayload = linkToken ? `link:${linkToken}` : generateOpaqueToken(16);
       const googleAuthUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
       googleAuthUrl.searchParams.set("client_id", config.googleClientId);
       googleAuthUrl.searchParams.set("redirect_uri", serverCallbackUrl);
       googleAuthUrl.searchParams.set("response_type", "code");
       googleAuthUrl.searchParams.set("scope", "openid email profile");
       googleAuthUrl.searchParams.set("prompt", "select_account");
-      googleAuthUrl.searchParams.set("state", stateToken);
+      googleAuthUrl.searchParams.set("state", statePayload);
       return c.redirect(googleAuthUrl.toString());
     }
 
@@ -404,28 +407,34 @@ export function createBffApp(config: BffConfig, db: BffDatabase): Hono<{ Variabl
       return c.json({ error: "Google OAuth is not configured on this server." }, 503);
     }
 
+    const isLinking = Boolean(linkToken);
+    const heading = isLinking ? "Link Google Account" : "Google Sign-In (BFF Local OAuth)";
+    const hiddenLinkField = isLinking
+      ? `<input type="hidden" name="link_token" value="${linkToken.replace(/"/g, "")}" />`
+      : "";
     const html = `<!doctype html>
 <html>
 <head>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
-  <title>BandPilot · Google Sign-In</title>
+  <title>Abend · Google Sign-In</title>
   <style>
-    body { background:#0B0E14; color:#F1F5F9; font-family:system-ui,-apple-system,sans-serif; margin:0; padding:24px; display:flex; justify-content:center; align-items:center; min-height:100vh; box-sizing:border-box; }
-    .card { width:100%; max-width:420px; background:#131720; border:1px solid #262E3F; border-radius:20px; padding:24px; }
+    body { background:#000000; color:#FFFFFF; font-family:system-ui,-apple-system,sans-serif; margin:0; padding:24px; display:flex; justify-content:center; align-items:center; min-height:100vh; box-sizing:border-box; }
+    .card { width:100%; max-width:420px; background:#1F1F20; border:none; border-radius:24px; padding:24px; }
     h1 { margin:0 0 8px; font-size:20px; }
-    p { margin:0 0 16px; color:#94A3B8; font-size:14px; line-height:1.45; }
-    input { width:100%; box-sizing:border-box; padding:12px 14px; border-radius:12px; border:1px solid #262E3F; background:#1B212E; color:#F1F5F9; margin-bottom:10px; font-size:15px; }
-    button { width:100%; padding:13px; border:none; border-radius:12px; background:#6366F1; color:#fff; font-weight:700; font-size:15px; cursor:pointer; }
+    p { margin:0 0 16px; color:#8E8E93; font-size:14px; line-height:1.45; }
+    input { width:100%; box-sizing:border-box; padding:12px 14px; border-radius:14px; border:none; background:#141416; color:#FFFFFF; margin-bottom:10px; font-size:15px; outline:none; }
+    button { width:100%; padding:14px; border:none; border-radius:999px; background:#000000; color:#C7FF21; font-weight:700; font-size:15px; cursor:pointer; }
   </style>
 </head>
 <body>
   <div class="card">
-    <h1>Google Sign-In (BFF Local OAuth)</h1>
-    <p>Hosted by your local BandPilot BFF because <code>GOOGLE_CLIENT_ID</code> is unset. Signs in and attaches a persistent Auth UID.</p>
+    <h1>${heading}</h1>
+    <p>Hosted by your local Abend BFF because <code>GOOGLE_CLIENT_ID</code> is unset. Signs in and attaches a persistent Auth UID.</p>
     <form method="GET" action="/api/auth/google/dev-complete">
+      ${hiddenLinkField}
       <input type="text" name="name" placeholder="Full Name" value="Alex Mercer" required />
       <input type="email" name="email" placeholder="Google Email" value="alex.mercer@gmail.com" required />
-      <button type="submit">Continue to BandPilot</button>
+      <button type="submit">${isLinking ? "Link Google to Abend" : "Continue to Abend"}</button>
     </form>
   </div>
 </body>
@@ -439,8 +448,13 @@ export function createBffApp(config: BffConfig, db: BffDatabase): Hono<{ Variabl
     }
     const email = normalizeEmail(c.req.query("email") || "");
     const displayName = (c.req.query("name") || "").trim() || email.split("@")[0] || "Learner";
+    const linkToken = c.req.query("link_token")?.trim() || "";
     if (!isValidEmail(email)) {
       return c.json({ error: "Valid email required." }, 400);
+    }
+    const linkAuthUid = linkToken ? db.consumeOauthLinkIntent(linkToken) : null;
+    if (linkToken && !linkAuthUid) {
+      return c.redirect("bandpilot://auth/callback?error=expired_link_intent");
     }
     const ticket = generateOpaqueToken(24);
     db.saveOauthTicket({
@@ -448,26 +462,34 @@ export function createBffApp(config: BffConfig, db: BffDatabase): Hono<{ Variabl
       googleSub: `dev_google_${sha256Hex(email).slice(0, 20)}`,
       email,
       displayName,
-      avatarUrl: null
+      avatarUrl: null,
+      linkAuthUid
     });
     return c.redirect(`bandpilot://auth/callback?ticket=${encodeURIComponent(ticket)}`);
   });
 
   app.get("/api/auth/google/callback", async (c) => {
     const code = c.req.query("code");
+    const state = c.req.query("state") || "";
     if (!code) {
       return c.redirect("bandpilot://auth/callback?error=missing_code");
     }
     const origin = config.publicOrigin || new URL(c.req.url).origin;
     try {
       const profile = await exchangeGoogleAuthCodeOnServer(config, code, `${origin}/api/auth/google/callback`);
+      const linkToken = state.startsWith("link:") ? state.slice(5) : "";
+      const linkAuthUid = linkToken ? db.consumeOauthLinkIntent(linkToken) : null;
+      if (linkToken && !linkAuthUid) {
+        return c.redirect("bandpilot://auth/callback?error=expired_link_intent");
+      }
       const ticket = generateOpaqueToken(24);
       db.saveOauthTicket({
         ticket,
         googleSub: profile.googleSub,
         email: profile.email,
         displayName: profile.displayName,
-        avatarUrl: profile.avatarUrl
+        avatarUrl: profile.avatarUrl,
+        linkAuthUid
       });
       return c.redirect(`bandpilot://auth/callback?ticket=${encodeURIComponent(ticket)}`);
     } catch {
@@ -484,6 +506,43 @@ export function createBffApp(config: BffConfig, db: BffDatabase): Hono<{ Variabl
     if (!resolved) {
       return c.json({ error: "Expired or invalid Google OAuth ticket." }, 401);
     }
+
+    if (resolved.linkAuthUid) {
+      const targetUser = db.findUserByAuthUid(resolved.linkAuthUid);
+      if (!targetUser) {
+        return c.json({ error: "Target user account not found." }, 404);
+      }
+      const existingGoogleOwner = db.findUserByGoogleSub(resolved.googleSub);
+      if (existingGoogleOwner && existingGoogleOwner.authUid !== targetUser.authUid) {
+        return c.json(
+          {
+            error: "This Google account is already linked to a different Abend account.",
+            errorCode: "GOOGLE_ALREADY_LINKED"
+          },
+          409
+        );
+      }
+      const existingEmailOwner = db.findUserByEmail(resolved.email);
+      if (existingEmailOwner && existingEmailOwner.authUid !== targetUser.authUid) {
+        return c.json(
+          {
+            error: "This Google email belongs to a different Abend account.",
+            errorCode: "GOOGLE_ALREADY_LINKED"
+          },
+          409
+        );
+      }
+      const updatedUser = db.attachGoogleIdentity(
+        targetUser.authUid,
+        resolved.googleSub,
+        resolved.displayName,
+        resolved.avatarUrl,
+        resolved.email
+      );
+      const payload = await beginSessionAfterPrimaryGoogleOrEmail(updatedUser, "google", true);
+      return c.json(payload);
+    }
+
     let user = db.findUserByGoogleSub(resolved.googleSub) ?? db.findUserByEmail(resolved.email);
     if (!user) {
       user = db.createUser({
@@ -495,34 +554,38 @@ export function createBffApp(config: BffConfig, db: BffDatabase): Hono<{ Variabl
         avatarDataUrl: resolved.avatarUrl
       });
     } else {
-      user = db.attachGoogleIdentity(user.authUid, resolved.googleSub, resolved.displayName, resolved.avatarUrl);
+      user = db.attachGoogleIdentity(
+        user.authUid,
+        resolved.googleSub,
+        resolved.displayName,
+        resolved.avatarUrl,
+        resolved.email
+      );
     }
     const payload = await beginSessionAfterPrimaryGoogleOrEmail(user, "google", true);
     return c.json(payload);
   });
 
-  // Phone-first Login (for returning users who verified & linked their phone on an Auth UID)
+  // Standalone Phone OTP Sign-In / Sign-Up (only 1 auth method needed)
   app.post("/api/auth/login/phone/start", async (c) => {
     const body = (await c.req.json().catch(() => null)) as { phone?: string } | null;
     const phoneE164 = body?.phone ? normalizePhoneE164(body.phone) : null;
     if (!phoneE164) {
       return c.json({ error: "Enter a valid phone number with country code (e.g. +14155552671)." }, 400);
     }
-    const user = db.findUserByPhone(phoneE164);
-    if (!user || !user.phoneVerified) {
-      return c.json(
-        {
-          error: "No verified account is linked to this phone number yet. Sign in with Google or Email first to link it.",
-          errorCode: "PHONE_NOT_LINKED"
-        },
-        404
-      );
-    }
-    const challenge = await issuePhoneChallengeForUser(user.authUid, phoneE164, "phone_signin");
+    const challengeId = generateId("chl");
+    const code = generateOtpCode();
+    db.createPhoneLoginChallenge({
+      challengeId,
+      phoneE164,
+      codeHash: hashOtpCode(challengeId, code, config.sessionSecret),
+      ttlMs: CHALLENGE_TTL_MS
+    });
+    const dispatched = await dispatchPhoneSmsOtp(config, phoneE164, code);
     return c.json({
-      challengeId: challenge.challengeId,
-      maskedPhone: challenge.destination,
-      devPreviewCode: challenge.devPreviewCode
+      challengeId,
+      maskedPhone: maskPhone(phoneE164),
+      devPreviewCode: dispatched.devPreviewCode
     });
   });
 
@@ -537,17 +600,12 @@ export function createBffApp(config: BffConfig, db: BffDatabase): Hono<{ Variabl
     if (!phoneE164 || code.length !== 6) {
       return c.json({ error: "Phone number and 6-digit OTP code are required." }, 400);
     }
-    const user = db.findUserByPhone(phoneE164);
-    if (!user || !user.phoneVerified) {
-      return c.json({ error: "Phone number not linked to an account." }, 404);
-    }
     const challenge = body?.challengeId
-      ? db.findLatestChallengeById(body.challengeId)
-      : db.findLatestPendingChallenge(user.authUid, "phone_sms");
+      ? db.findPhoneLoginChallengeById(body.challengeId)
+      : db.findLatestPendingPhoneLoginChallenge(phoneE164);
     if (
       !challenge ||
-      challenge.authUid !== user.authUid ||
-      challenge.destination !== phoneE164 ||
+      challenge.phoneE164 !== phoneE164 ||
       challenge.consumedAtMs !== null ||
       challenge.expiresAtMs <= Date.now()
     ) {
@@ -556,33 +614,45 @@ export function createBffApp(config: BffConfig, db: BffDatabase): Hono<{ Variabl
     if (challenge.attempts >= challenge.maxAttempts) {
       return c.json({ error: "Too many failed OTP attempts. Request a new code." }, 429);
     }
-    db.incrementChallengeAttempt(challenge.challengeId);
+    db.incrementPhoneLoginChallengeAttempt(challenge.challengeId);
     if (hashOtpCode(challenge.challengeId, code, config.sessionSecret) !== challenge.codeHash) {
       return c.json({ error: "Incorrect SMS OTP code." }, 400);
     }
-    db.consumeChallenge(challenge.challengeId);
+    db.consumePhoneLoginChallenge(challenge.challengeId);
 
-    // Enforce Email MFA verification in this new session before unlocking protected modules
+    let user = db.findUserByPhone(phoneE164);
+    if (!user) {
+      user = db.createUser({
+        authUid: generateAuthUid(),
+        displayName: "Abend Learner",
+        primaryEmail: null,
+        emailVerified: false,
+        phoneE164,
+        phoneVerified: true
+      });
+    } else if (!user.phoneVerified) {
+      user = db.linkVerifiedPhone(user.authUid, phoneE164);
+    }
+
     const sessionId = generateId("ses");
     const expiresAtMs = Date.now() + SESSION_TTL_MS;
-    const preJwt = signSessionJwt(
-      { sub: user.authUid, sid: sessionId, mfa: false, exp: Math.floor(expiresAtMs / 1000) },
+    const jwt = signSessionJwt(
+      { sub: user.authUid, sid: sessionId, mfa: true, exp: Math.floor(expiresAtMs / 1000) },
       config.sessionSecret
     );
     const session = db.createSession({
       sessionId,
       authUid: user.authUid,
-      tokenHash: sha256Hex(preJwt),
+      tokenHash: sha256Hex(jwt),
       authMethod: "phone_otp",
-      emailFactorVerified: false,
+      emailFactorVerified: user.emailVerified,
       phoneFactorVerified: true,
       expiresAtMs
     });
-    const emailChallenge = user.primaryEmail ? await issueEmailChallengeForUser(user) : undefined;
-    return c.json(buildAuthPayload(config, user, session, preJwt, { challenge: emailChallenge }));
+    return c.json(buildAuthPayload(config, user, session, jwt));
   });
 
-  // --- Pre-Auth MFA Factor Completion Routes ---
+  // --- Verification & Post-Sign-In Secondary Linking Routes ---
   app.get("/api/auth/me", requirePreAuth, (c) => {
     const user = c.get("authUser");
     const session = c.get("authSession");
@@ -590,12 +660,35 @@ export function createBffApp(config: BffConfig, db: BffDatabase): Hono<{ Variabl
     return c.json(buildAuthPayload(config, user, session, rawToken));
   });
 
+  app.post("/api/auth/google/link-start", requireVerifiedMfa, (c) => {
+    const user = c.get("authUser");
+    const linkToken = generateOpaqueToken(20);
+    db.saveOauthLinkIntent(linkToken, user.authUid);
+    const origin = config.publicOrigin || new URL(c.req.url).origin;
+    const authorizeUrl = `${origin}/api/auth/google/start?redirect_uri=${encodeURIComponent(
+      "bandpilot://auth/callback"
+    )}&link_token=${encodeURIComponent(linkToken)}`;
+    return c.json({ authorizeUrl });
+  });
+
   app.post("/api/auth/email/send", requirePreAuth, async (c) => {
     const user = c.get("authUser");
-    if (!user.primaryEmail) {
-      return c.json({ error: "No email address associated with this account." }, 400);
+    const body = (await c.req.json().catch(() => null)) as { email?: string } | null;
+    const requestedEmail = body?.email ? normalizeEmail(body.email) : user.primaryEmail;
+    if (!requestedEmail || !isValidEmail(requestedEmail)) {
+      return c.json({ error: "Enter a valid email address." }, 400);
     }
-    const challenge = await issueEmailChallengeForUser(user);
+    const existingOwner = db.findUserByEmail(requestedEmail);
+    if (existingOwner && existingOwner.authUid !== user.authUid && existingOwner.emailVerified) {
+      return c.json(
+        {
+          error: "This email address is already linked to a different Abend account.",
+          errorCode: "EMAIL_ALREADY_LINKED"
+        },
+        409
+      );
+    }
+    const challenge = await issueEmailChallengeForUser(user, requestedEmail);
     return c.json(challenge);
   });
 
@@ -626,15 +719,18 @@ export function createBffApp(config: BffConfig, db: BffDatabase): Hono<{ Variabl
     if (hashOtpCode(challenge.challengeId, code, config.sessionSecret) !== challenge.codeHash) {
       return c.json({ error: "Incorrect email verification code." }, 400);
     }
+    const existingOwner = db.findUserByEmail(challenge.destination);
+    if (existingOwner && existingOwner.authUid !== user.authUid && existingOwner.emailVerified) {
+      return c.json({ error: "Email address is already linked to another user." }, 409);
+    }
     db.consumeChallenge(challenge.challengeId);
-    const updatedUser = db.markEmailVerified(user.authUid);
+    const updatedUser = db.markEmailVerified(user.authUid, challenge.destination);
 
-    const newMfaVerified = true && session.phoneFactorVerified;
     const upgradedToken = signSessionJwt(
       {
         sub: updatedUser.authUid,
         sid: session.sessionId,
-        mfa: newMfaVerified,
+        mfa: true,
         exp: Math.floor(session.expiresAtMs / 1000)
       },
       config.sessionSecret
@@ -646,15 +742,6 @@ export function createBffApp(config: BffConfig, db: BffDatabase): Hono<{ Variabl
       session.phoneFactorVerified
     );
 
-    const nextStep = computeNextStep(updatedUser, updatedSession);
-    if (nextStep === "VERIFY_PHONE_OTP" && updatedUser.phoneE164) {
-      const smsChallenge = await issuePhoneChallengeForUser(
-        updatedUser.authUid,
-        updatedUser.phoneE164,
-        "mfa_phone_login"
-      );
-      return c.json(buildAuthPayload(config, updatedUser, updatedSession, upgradedToken, { challenge: smsChallenge }));
-    }
     return c.json(buildAuthPayload(config, updatedUser, updatedSession, upgradedToken));
   });
 
@@ -669,7 +756,7 @@ export function createBffApp(config: BffConfig, db: BffDatabase): Hono<{ Variabl
     if (existingOwner && existingOwner.authUid !== user.authUid && existingOwner.phoneVerified) {
       return c.json(
         {
-          error: "This phone number is already linked to a different BandPilot account.",
+          error: "This phone number is already linked to a different Abend account.",
           errorCode: "PHONE_ALREADY_LINKED"
         },
         409
@@ -724,12 +811,11 @@ export function createBffApp(config: BffConfig, db: BffDatabase): Hono<{ Variabl
 
     db.consumeChallenge(challenge.challengeId);
     const updatedUser = db.linkVerifiedPhone(user.authUid, challenge.destination);
-    const mfaVerified = updatedUser.emailVerified && session.emailFactorVerified && true;
     const upgradedToken = signSessionJwt(
       {
         sub: updatedUser.authUid,
         sid: session.sessionId,
-        mfa: mfaVerified,
+        mfa: true,
         exp: Math.floor(session.expiresAtMs / 1000)
       },
       config.sessionSecret

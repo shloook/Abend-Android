@@ -112,7 +112,7 @@ fun BandPilotBrandMark(
 ) {
     Image(
         painter = painterResource(id = R.drawable.bandpilot_logo_mark),
-        contentDescription = "BandPilot Logo",
+        contentDescription = "Abend Logo",
         contentScale = ContentScale.Fit,
         modifier = modifier.size(size)
     )

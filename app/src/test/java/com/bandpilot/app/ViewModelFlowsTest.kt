@@ -32,6 +32,7 @@ import com.bandpilot.app.data.remote.DashboardSummaryDto
 import com.bandpilot.app.data.remote.DigitalRewardDto
 import com.bandpilot.app.data.remote.EntitlementDto
 import com.bandpilot.app.data.remote.ExamModule
+import com.bandpilot.app.data.remote.GoogleLinkStartResponseDto
 import com.bandpilot.app.data.remote.GradeResponseDto
 import com.bandpilot.app.data.remote.GradeSessionRequestDto
 import com.bandpilot.app.data.remote.GradeSessionResponseDto
@@ -53,6 +54,7 @@ import com.bandpilot.app.speech.SpeechCaptureController
 import com.bandpilot.app.speech.SpeechCaptureState
 import com.bandpilot.app.ui.auth.AuthViewModel
 import com.bandpilot.app.ui.auth.EmailAuthMode
+import com.bandpilot.app.ui.components.RecoveryEnrichmentViewModel
 import com.bandpilot.app.ui.home.HomeEvent
 import com.bandpilot.app.ui.home.HomeViewModel
 import com.bandpilot.app.ui.profile.ProfileViewModel
@@ -135,23 +137,33 @@ class ViewModelFlowsTest {
         assertFalse(authVm.uiState.value.entitlement.isFullyVerified)
         assertEquals(NextAuthStepDto.VERIFY_EMAIL, authVm.uiState.value.activeMfaStep)
 
-        // Step 2: Verify email -> ENROLL_PHONE_OTP
+        // Step 2: Verify email -> immediately unlocked (only 1 auth method needed)
         authVm.verifyEmailOtp(authVm.uiState.value.activeChallenge!!.devPreviewCode!!)
-        advanceUntilIdle()
-        assertFalse(authVm.uiState.value.entitlement.isFullyVerified)
-        assertEquals(NextAuthStepDto.ENROLL_PHONE_OTP, authVm.uiState.value.activeMfaStep)
-
-        // Step 3: Send & verify SMS OTP -> fully verified!
-        authVm.sendPhoneMfaOtp("+14155550199")
-        advanceUntilIdle()
-        authVm.verifyPhoneMfaOtp("+14155550199", authVm.uiState.value.activeChallenge!!.devPreviewCode!!)
         advanceUntilIdle()
 
         assertTrue(prefs.entitlementState.value.isFullyVerified)
+        assertEquals(33, prefs.entitlementState.value.recoveryHealthPercent)
+        assertTrue(prefs.entitlementState.value.needsRecoveryEnrichment)
         val originalUid = prefs.entitlementState.value.authUid!!
         assertFalse(homeVm.uiState.value.criteriaSummary.hasEvaluatedData)
         assertNull(homeVm.uiState.value.criteriaSummary.taskResponse)
         assertNull(homeVm.uiState.value.estimatedBand)
+
+        // Post-sign-in optional recovery enrichment links Phone OTP onto same Auth UID -> 67%
+        val recoveryVm = RecoveryEnrichmentViewModel(coordinator, prefs)
+        val collectRecovery = launch { recoveryVm.uiState.collect {} }
+        recoveryVm.sendPhoneLinkOtp("+14155550199")
+        advanceUntilIdle()
+        recoveryVm.verifyPhoneLinkOtp("+14155550199", recoveryVm.uiState.value.phoneChallenge!!.devPreviewCode!!)
+        advanceUntilIdle()
+        assertEquals(67, prefs.entitlementState.value.recoveryHealthPercent)
+        assertEquals(originalUid, prefs.entitlementState.value.authUid)
+
+        // Dismissible recovery banner persistence check
+        assertFalse(prefs.entitlementState.value.recoveryPromptDismissed)
+        homeVm.onDismissRecoveryBanner()
+        advanceUntilIdle()
+        assertTrue(prefs.entitlementState.value.recoveryPromptDismissed)
 
         // Complete a writing mock -> updates Criteria Rings & Awards
         val writingVm = WritingViewModel(null, promptRepo, coordinator, prefs)
@@ -180,12 +192,9 @@ class ViewModelFlowsTest {
         assertEquals(0, homeVm.uiState.value.totalMocksCompleted)
         assertTrue(attempts.observeRecentAttempts().first().isEmpty())
 
-        // Sign Back In with Email + Phone OTP -> exact same Auth UID & restored progress!
+        // Sign Back In with Email directly (no mandatory 2nd MFA wall) -> exact same Auth UID & restored progress!
         authVm.selectEmailMode(EmailAuthMode.SIGN_IN)
         authVm.submitEmailAuth("", "shlok@bandpilot.app", "Secret123")
-        advanceUntilIdle()
-        assertEquals(NextAuthStepDto.VERIFY_PHONE_OTP, authVm.uiState.value.activeMfaStep)
-        authVm.verifyPhoneMfaOtp(null, authVm.uiState.value.activeChallenge!!.devPreviewCode!!)
         advanceUntilIdle()
 
         assertTrue(prefs.entitlementState.value.isFullyVerified)
@@ -195,6 +204,7 @@ class ViewModelFlowsTest {
         assertEquals("data:image/jpeg;base64,TESTAVATAR", homeVm.uiState.value.entitlement.profilePhotoPath)
         assertEquals(1, homeVm.uiState.value.rewardsState.unlockedCount)
 
+        collectRecovery.cancel()
         collectAuth.cancel()
         collectHome.cancel()
         collectProfile.cancel()
@@ -377,8 +387,6 @@ class ViewModelFlowsTest {
         val payload = coordinator.registerWithEmail("Tester", "tester@bandpilot.app", "Secret123")
         val challenge = payload.challenge!!
         coordinator.verifyEmailOtp(challenge.challengeId, challenge.devPreviewCode!!)
-        val sms = coordinator.sendPhoneOtp("+14155550199")
-        coordinator.verifyPhoneOtp(sms.challengeId, "+14155550199", sms.devPreviewCode!!)
         return Harness(coordinator, prefs, attempts, promptRepo, bff)
     }
 
@@ -423,53 +431,44 @@ class ViewModelFlowsTest {
         }
 
         override suspend fun loginEmail(email: String, password: String): AuthPayloadDto {
-            emailFactorVerified = true
-            phoneFactorVerified = false
-            return AuthPayloadDto(
-                authenticated = false,
-                mfaVerified = false,
-                nextStep = NextAuthStepDto.VERIFY_PHONE_OTP,
-                sessionToken = "pre_phone",
-                authMethod = "email_password",
-                user = user,
-                challenge = OtpChallengeDto("chl_phone", user.phoneE164, "333444")
-            )
+            emailFactorVerified = user.emailVerified
+            return buildFullAuthPayload("tok_email_login")
         }
 
-        override suspend fun loginGoogleIdToken(idToken: String) = loginEmail(user.email ?: "a@b.com", "x")
-        override suspend fun exchangeGoogleTicket(ticket: String) = loginEmail(user.email ?: "a@b.com", "x")
+        override suspend fun loginGoogleIdToken(idToken: String): AuthPayloadDto {
+            user = user.copy(emailVerified = true, googleLinked = true)
+            emailFactorVerified = true
+            return buildFullAuthPayload("tok_google_login")
+        }
 
-        override suspend fun startPhoneLogin(phone: String) =
-            PhoneLoginStartResponseDto("chl_pl", phone, "555666")
+        override suspend fun exchangeGoogleTicket(ticket: String) = loginGoogleIdToken(ticket)
 
-        override suspend fun verifyPhoneLogin(challengeId: String?, phone: String, code: String) =
-            AuthPayloadDto(
-                authenticated = false,
-                mfaVerified = false,
-                nextStep = NextAuthStepDto.VERIFY_EMAIL_MFA,
-                sessionToken = "pre_email_mfa",
-                authMethod = "phone_otp",
-                user = user,
-                challenge = OtpChallengeDto("chl_em", user.email, "111222")
-            )
+        override suspend fun startPhoneLogin(phone: String): PhoneLoginStartResponseDto {
+            return PhoneLoginStartResponseDto("chl_pl", phone, "555666")
+        }
+
+        override suspend fun verifyPhoneLogin(challengeId: String?, phone: String, code: String): AuthPayloadDto {
+            user = user.copy(phoneE164 = phone, maskedPhone = phone, phoneVerified = true)
+            phoneFactorVerified = true
+            return buildFullAuthPayload("tok_phone_login", authMethod = "phone_otp")
+        }
 
         override suspend fun fetchAuthMe(tokenOverride: String?) = buildFullAuthPayload(tokenOverride ?: "tok")
 
-        override suspend fun sendEmailVerificationCode() = OtpChallengeDto("chl_email_2", user.email, "111222")
+        override suspend fun startGoogleLink() =
+            GoogleLinkStartResponseDto("http://127.0.0.1:8787/api/auth/google/start?link_token=test")
+
+        override suspend fun sendEmailVerificationCode(email: String?): OtpChallengeDto {
+            if (!email.isNullOrBlank()) {
+                user = user.copy(email = email, maskedEmail = email)
+            }
+            return OtpChallengeDto("chl_email_2", user.email, "111222")
+        }
 
         override suspend fun verifyEmailCode(challengeId: String?, code: String): AuthPayloadDto {
             emailFactorVerified = true
             user = user.copy(emailVerified = true)
-            val next = if (user.phoneVerified) NextAuthStepDto.NONE else NextAuthStepDto.ENROLL_PHONE_OTP
-            val verified = user.phoneVerified && phoneFactorVerified
-            return AuthPayloadDto(
-                authenticated = verified,
-                mfaVerified = verified,
-                nextStep = next,
-                sessionToken = "tok_after_email",
-                authMethod = "email_password",
-                user = user
-            )
+            return buildFullAuthPayload("tok_after_email")
         }
 
         override suspend fun sendPhoneOtp(phone: String?): OtpChallengeDto {
@@ -620,14 +619,19 @@ class ViewModelFlowsTest {
             return currentBootstrap()
         }
 
-        private fun buildFullAuthPayload(token: String): AuthPayloadDto {
-            val verified = emailFactorVerified && phoneFactorVerified && user.emailVerified && user.phoneVerified
+        private fun buildFullAuthPayload(
+            token: String,
+            authMethod: String = "email_password"
+        ): AuthPayloadDto {
+            val verified = (emailFactorVerified && user.emailVerified) ||
+                (phoneFactorVerified && user.phoneVerified) ||
+                user.googleLinked
             return AuthPayloadDto(
                 authenticated = verified,
                 mfaVerified = verified,
-                nextStep = if (verified) NextAuthStepDto.NONE else NextAuthStepDto.VERIFY_PHONE_OTP,
+                nextStep = if (verified) NextAuthStepDto.NONE else NextAuthStepDto.VERIFY_EMAIL,
                 sessionToken = token,
-                authMethod = "email_password",
+                authMethod = authMethod,
                 user = user
             )
         }
@@ -816,6 +820,10 @@ class ViewModelFlowsTest {
                 isDarkTheme = entitlementState.value.isDarkTheme,
                 soundEffectsEnabled = entitlementState.value.soundEffectsEnabled
             )
+        }
+
+        override suspend fun setRecoveryPromptDismissed(dismissed: Boolean) {
+            entitlementState.value = entitlementState.value.copy(recoveryPromptDismissed = dismissed)
         }
 
         override suspend fun resetFreeTrialsForDebug() {

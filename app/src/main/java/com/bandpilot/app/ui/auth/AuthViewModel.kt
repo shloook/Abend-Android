@@ -41,11 +41,7 @@ data class AuthUiState(
     val activeMfaStep: NextAuthStepDto?
         get() = if (entitlement.isSignedIn && !entitlement.isFullyVerified) {
             when (entitlement.nextAuthStep) {
-                NextAuthStepDto.NONE -> {
-                    if (!entitlement.emailVerified) NextAuthStepDto.VERIFY_EMAIL
-                    else if (!entitlement.phoneVerified) NextAuthStepDto.ENROLL_PHONE_OTP
-                    else NextAuthStepDto.VERIFY_PHONE_OTP
-                }
+                NextAuthStepDto.NONE -> if (!entitlement.emailVerified) NextAuthStepDto.VERIFY_EMAIL else null
                 else -> entitlement.nextAuthStep
             }
         } else {
@@ -132,10 +128,10 @@ class AuthViewModel(
             try {
                 if (emailMode.value == EmailAuthMode.REGISTER) {
                     sessionCoordinator.registerWithEmail(name, email, password)
-                    localFeedback.value = null to "Account created! Complete email & phone verification to unlock your BandPilot workspace."
+                    localFeedback.value = null to "Account created! Verify your email code to unlock Abend."
                 } else {
                     sessionCoordinator.loginWithEmail(email, password)
-                    localFeedback.value = null to "Credentials accepted. Complete verification to restore your workspace."
+                    localFeedback.value = null to "Credentials verified! Opening your Abend workspace..."
                 }
             } catch (t: Throwable) {
                 localFeedback.value = (t.message ?: "Authentication failed.") to null
@@ -171,7 +167,7 @@ class AuthViewModel(
                 val challengeId = uiState.value.activeChallenge?.challengeId
                 sessionCoordinator.verifyPhoneLogin(challengeId, phone, code)
                 phoneLoginChallengeSent.value = false
-                localFeedback.value = null to "Phone verified. Complete email MFA code below."
+                localFeedback.value = null to "Phone verified! Unlocking your Abend workspace..."
             } catch (t: Throwable) {
                 localFeedback.value = (t.message ?: "Invalid SMS verification code.") to null
             } finally {
@@ -204,7 +200,7 @@ class AuthViewModel(
             try {
                 val challengeId = uiState.value.activeChallenge?.challengeId
                 sessionCoordinator.verifyEmailOtp(challengeId, code)
-                localFeedback.value = null to "Email verified!"
+                localFeedback.value = null to "Email verified! Unlocking your Abend workspace..."
             } catch (t: Throwable) {
                 localFeedback.value = (t.message ?: "Incorrect email verification code.") to null
             } finally {

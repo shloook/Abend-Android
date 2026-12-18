@@ -134,19 +134,9 @@ test("server grading rejects requests without GEMINI_API_KEY and does not use st
       token: r2.json.sessionToken,
       body: { challengeId: r2.json.challenge.challengeId, code: r2.json.challenge.devPreviewCode }
     });
-    const ps2 = await reqJson(appWithKey, "/api/auth/phone/send", {
-      method: "POST",
-      token: e2.json.sessionToken,
-      body: { phone: "+14155550112" }
-    });
-    const pv2 = await reqJson(appWithKey, "/api/auth/phone/verify", {
-      method: "POST",
-      token: e2.json.sessionToken,
-      body: { challengeId: ps2.json.challengeId, phone: "+14155550112", code: ps2.json.devPreviewCode }
-    });
     const upstreamFailRes = await reqJson(appWithKey, "/api/sessions/grade", {
       method: "POST",
-      token: pv2.json.sessionToken,
+      token: e2.json.sessionToken,
       body: {
         module: "WRITING_TASK_2",
         promptId,
@@ -251,7 +241,7 @@ test("full MFA lifecycle, dynamic DB prompts/Gemini grading, and persistent Auth
   });
   assert.equal(wrongPwRes.status, 401);
 
-  // 3. Verify Email factor -> moves to ENROLL_PHONE_OTP (still 403 on protected routes)
+  // 3. Verify Email factor -> immediately unlocks session (single auth method needed)
   const emailVerifyRes = await reqJson(app, "/api/auth/email/verify", {
     method: "POST",
     token,
@@ -261,19 +251,17 @@ test("full MFA lifecycle, dynamic DB prompts/Gemini grading, and persistent Auth
     }
   });
   assert.equal(emailVerifyRes.status, 200);
-  assert.equal(emailVerifyRes.json.mfaVerified, false);
-  assert.equal(emailVerifyRes.json.nextStep, "ENROLL_PHONE_OTP");
+  assert.equal(emailVerifyRes.json.mfaVerified, true);
+  assert.equal(emailVerifyRes.json.nextStep, "NONE");
+  assert.equal(emailVerifyRes.json.user.emailVerified, true);
+  assert.equal(emailVerifyRes.json.user.phoneVerified, false);
   const staleEmailPreToken = token;
   token = emailVerifyRes.json.sessionToken;
 
   const staleCheck = await reqJson(app, "/api/auth/me", { token: staleEmailPreToken });
   assert.equal(staleCheck.status, 401, "Superseded pre-auth token must be rejected");
 
-  const stillBlocked = await reqJson(app, "/api/bootstrap", { token });
-  assert.equal(stillBlocked.status, 403);
-  assert.equal(stillBlocked.json.nextStep, "ENROLL_PHONE_OTP");
-
-  // 4. Enroll & verify Phone SMS OTP -> unlocks verified MFA session
+  // 4. Optional post-sign-in account enrichment: link Phone SMS OTP onto same Auth UID
   const phoneSendRes = await reqJson(app, "/api/auth/phone/send", {
     method: "POST",
     token,
@@ -296,6 +284,7 @@ test("full MFA lifecycle, dynamic DB prompts/Gemini grading, and persistent Auth
   assert.equal(phoneVerifyRes.json.nextStep, "NONE");
   assert.equal(phoneVerifyRes.json.user.emailVerified, true);
   assert.equal(phoneVerifyRes.json.user.phoneVerified, true);
+  assert.equal(phoneVerifyRes.json.user.authUid, authUid);
   token = phoneVerifyRes.json.sessionToken;
 
   // Verify initial empty bootstrap has zero calibration mock scores
@@ -374,35 +363,26 @@ test("full MFA lifecycle, dynamic DB prompts/Gemini grading, and persistent Auth
   const afterLogout = await reqJson(app, "/api/bootstrap", { token });
   assert.equal(afterLogout.status, 401);
 
-  // 9a. Re-login via Email + Phone OTP -> exact same authUid + restored data
+  // 9a. Re-login via Email alone -> immediately unlocked with same authUid & restored data
   const emailLoginRes = await reqJson(app, "/api/auth/login/email", {
     method: "POST",
     body: { email: "alex.mercer@example.com", password: "Password123!" }
   });
   assert.equal(emailLoginRes.status, 200);
-  assert.equal(emailLoginRes.json.nextStep, "VERIFY_PHONE_OTP");
-  const emailPhoneMfa = await reqJson(app, "/api/auth/phone/verify", {
-    method: "POST",
-    token: emailLoginRes.json.sessionToken,
-    body: {
-      challengeId: emailLoginRes.json.challenge.challengeId,
-      code: emailLoginRes.json.challenge.devPreviewCode
-    }
-  });
-  assert.equal(emailPhoneMfa.status, 200);
-  assert.equal(emailPhoneMfa.json.mfaVerified, true);
-  assert.equal(emailPhoneMfa.json.user.authUid, authUid);
+  assert.equal(emailLoginRes.json.mfaVerified, true);
+  assert.equal(emailLoginRes.json.nextStep, "NONE");
+  assert.equal(emailLoginRes.json.user.authUid, authUid);
 
   const restoredEmailBoot = await reqJson(app, "/api/bootstrap", {
-    token: emailPhoneMfa.json.sessionToken
+    token: emailLoginRes.json.sessionToken
   });
   assert.equal(restoredEmailBoot.status, 200);
   assert.equal(restoredEmailBoot.json.attempts.length, 1);
   assert.equal(restoredEmailBoot.json.mistakes.length, 1);
   assert.equal(restoredEmailBoot.json.settings.targetBand, 8.0);
-  await reqJson(app, "/api/auth/logout", { method: "POST", token: emailPhoneMfa.json.sessionToken });
+  await reqJson(app, "/api/auth/logout", { method: "POST", token: emailLoginRes.json.sessionToken });
 
-  // 9b. Re-login via Phone OTP -> Email MFA -> exact same authUid + restored data
+  // 9b. Re-login via Phone OTP alone -> immediately unlocked with same authUid & restored data
   const phoneLoginStart = await reqJson(app, "/api/auth/login/phone/start", {
     method: "POST",
     body: { phone: "+14155550199" }
@@ -417,28 +397,19 @@ test("full MFA lifecycle, dynamic DB prompts/Gemini grading, and persistent Auth
     }
   });
   assert.equal(phoneLoginVerify.status, 200);
-  assert.equal(phoneLoginVerify.json.nextStep, "VERIFY_EMAIL_MFA");
-  const emailMfaComplete = await reqJson(app, "/api/auth/email/verify", {
-    method: "POST",
-    token: phoneLoginVerify.json.sessionToken,
-    body: {
-      challengeId: phoneLoginVerify.json.challenge.challengeId,
-      code: phoneLoginVerify.json.challenge.devPreviewCode
-    }
-  });
-  assert.equal(emailMfaComplete.status, 200);
-  assert.equal(emailMfaComplete.json.mfaVerified, true);
-  assert.equal(emailMfaComplete.json.user.authUid, authUid);
+  assert.equal(phoneLoginVerify.json.mfaVerified, true);
+  assert.equal(phoneLoginVerify.json.nextStep, "NONE");
+  assert.equal(phoneLoginVerify.json.user.authUid, authUid);
 
   const restoredPhoneBoot = await reqJson(app, "/api/bootstrap", {
-    token: emailMfaComplete.json.sessionToken
+    token: phoneLoginVerify.json.sessionToken
   });
   assert.equal(restoredPhoneBoot.status, 200);
   assert.equal(restoredPhoneBoot.json.attempts.length, 1);
   assert.equal(restoredPhoneBoot.json.settings.targetBand, 8.0);
-  await reqJson(app, "/api/auth/logout", { method: "POST", token: emailMfaComplete.json.sessionToken });
+  await reqJson(app, "/api/auth/logout", { method: "POST", token: phoneLoginVerify.json.sessionToken });
 
-  // 9c. Re-login via Google BFF dev OAuth callback matching same email -> Phone OTP -> exact same authUid
+  // 9c. Re-login via Google BFF dev OAuth callback -> immediately unlocked with same authUid
   const oauthStart = await app.request(
     "/api/auth/google/dev-complete?name=Alex%20Mercer&email=alex.mercer%40example.com"
   );
@@ -453,57 +424,81 @@ test("full MFA lifecycle, dynamic DB prompts/Gemini grading, and persistent Auth
     body: { ticket }
   });
   assert.equal(googleExchange.status, 200);
-  assert.equal(googleExchange.json.nextStep, "VERIFY_PHONE_OTP");
+  assert.equal(googleExchange.json.mfaVerified, true);
+  assert.equal(googleExchange.json.nextStep, "NONE");
   assert.equal(googleExchange.json.user.authUid, authUid);
-
-  const googlePhoneMfa = await reqJson(app, "/api/auth/phone/verify", {
-    method: "POST",
-    token: googleExchange.json.sessionToken,
-    body: {
-      challengeId: googleExchange.json.challenge.challengeId,
-      code: googleExchange.json.challenge.devPreviewCode
-    }
-  });
-  assert.equal(googlePhoneMfa.status, 200);
-  assert.equal(googlePhoneMfa.json.mfaVerified, true);
-  assert.equal(googlePhoneMfa.json.user.authUid, authUid);
-  assert.equal(googlePhoneMfa.json.user.googleLinked, true);
+  assert.equal(googleExchange.json.user.googleLinked, true);
 
   const restoredGoogleBoot = await reqJson(app, "/api/bootstrap", {
-    token: googlePhoneMfa.json.sessionToken
+    token: googleExchange.json.sessionToken
   });
   assert.equal(restoredGoogleBoot.status, 200);
   assert.equal(restoredGoogleBoot.json.attempts.length, 1);
   assert.equal(restoredGoogleBoot.json.mistakes.length, 1);
   assert.equal(restoredGoogleBoot.json.settings.targetBand, 8.0);
 
-  // 10. Verify distinct user isolation (zero cross-user leakage)
-  const user2Reg = await reqJson(app, "/api/auth/register", {
+  // 10. Verify distinct standalone Phone-only user signup + post-sign-in Email & Google recovery linking
+  const phoneOnlyStart = await reqJson(app, "/api/auth/login/phone/start", {
     method: "POST",
-    body: {
-      name: "Jordan Lee",
-      email: "jordan.lee@example.com",
-      password: "Password123!"
-    }
-  });
-  assert.equal(user2Reg.status, 201);
-  assert.notEqual(user2Reg.json.user.authUid, authUid);
-  const u2Email = await reqJson(app, "/api/auth/email/verify", {
-    method: "POST",
-    token: user2Reg.json.sessionToken,
-    body: { challengeId: user2Reg.json.challenge.challengeId, code: user2Reg.json.challenge.devPreviewCode }
-  });
-  const u2PhoneSend = await reqJson(app, "/api/auth/phone/send", {
-    method: "POST",
-    token: u2Email.json.sessionToken,
     body: { phone: "+14155550188" }
   });
-  const u2PhoneVerify = await reqJson(app, "/api/auth/phone/verify", {
+  assert.equal(phoneOnlyStart.status, 200);
+  const phoneOnlyVerify = await reqJson(app, "/api/auth/login/phone/verify", {
     method: "POST",
-    token: u2Email.json.sessionToken,
-    body: { challengeId: u2PhoneSend.json.challengeId, code: u2PhoneSend.json.devPreviewCode }
+    body: {
+      challengeId: phoneOnlyStart.json.challengeId,
+      phone: "+14155550188",
+      code: phoneOnlyStart.json.devPreviewCode
+    }
   });
-  const u2Boot = await reqJson(app, "/api/bootstrap", { token: u2PhoneVerify.json.sessionToken });
+  assert.equal(phoneOnlyVerify.status, 200);
+  assert.equal(phoneOnlyVerify.json.mfaVerified, true);
+  assert.equal(phoneOnlyVerify.json.user.phoneVerified, true);
+  assert.equal(phoneOnlyVerify.json.user.emailVerified, false);
+  const u2Uid = phoneOnlyVerify.json.user.authUid as string;
+  assert.notEqual(u2Uid, authUid);
+
+  // Link secondary Email + verify onto Phone-only user
+  const u2LinkEmailSend = await reqJson(app, "/api/auth/email/send", {
+    method: "POST",
+    token: phoneOnlyVerify.json.sessionToken,
+    body: { email: "jordan.lee@example.com" }
+  });
+  assert.equal(u2LinkEmailSend.status, 200);
+  const u2LinkEmailVerify = await reqJson(app, "/api/auth/email/verify", {
+    method: "POST",
+    token: phoneOnlyVerify.json.sessionToken,
+    body: { challengeId: u2LinkEmailSend.json.challengeId, code: u2LinkEmailSend.json.devPreviewCode }
+  });
+  assert.equal(u2LinkEmailVerify.status, 200);
+  assert.equal(u2LinkEmailVerify.json.user.emailVerified, true);
+  assert.equal(u2LinkEmailVerify.json.user.email, "jordan.lee@example.com");
+
+  // 1-tap Link Google onto the same Phone+Email user via link-start
+  const linkStartRes = await reqJson(app, "/api/auth/google/link-start", {
+    method: "POST",
+    token: u2LinkEmailVerify.json.sessionToken
+  });
+  assert.equal(linkStartRes.status, 200);
+  const linkToken = new URL(linkStartRes.json.authorizeUrl).searchParams.get("link_token");
+  assert.ok(linkToken);
+
+  const linkedOAuthRes = await app.request(
+    `/api/auth/google/dev-complete?name=Jordan%20Lee&email=jordan.gmail%40gmail.com&link_token=${encodeURIComponent(
+      linkToken!
+    )}`
+  );
+  assert.equal(linkedOAuthRes.status, 302);
+  const linkedTicket = new URL(linkedOAuthRes.headers.get("location")!).searchParams.get("ticket")!;
+  const linkedExchangeRes = await reqJson(app, "/api/auth/google/exchange", {
+    method: "POST",
+    body: { ticket: linkedTicket }
+  });
+  assert.equal(linkedExchangeRes.status, 200);
+  assert.equal(linkedExchangeRes.json.user.authUid, u2Uid);
+  assert.equal(linkedExchangeRes.json.user.googleLinked, true);
+
+  const u2Boot = await reqJson(app, "/api/bootstrap", { token: linkedExchangeRes.json.sessionToken });
   assert.equal(u2Boot.status, 200);
   assert.equal(u2Boot.json.attempts.length, 0);
   assert.equal(u2Boot.json.mistakes.length, 0);

@@ -201,6 +201,12 @@ class HomeViewModel(
         }
     }
 
+    fun onDismissRecoveryBanner() {
+        viewModelScope.launch {
+            sessionCoordinator.dismissRecoveryPrompt()
+        }
+    }
+
     class Factory(
         private val attemptRepository: AttemptRepository,
         private val preferencesRepository: UserPreferencesRepository,

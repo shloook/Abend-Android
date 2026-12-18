@@ -128,7 +128,7 @@ class ProfileViewModel(
             isRestoring.value = true
             when (val outcome = billingGateway.restorePurchases()) {
                 BillingOutcome.Unlocked -> {
-                    statusMessage.value = "All sessions are unlocked via BandPilot BFF."
+                    statusMessage.value = "All sessions are unlocked via Abend."
                 }
                 BillingOutcome.NoPurchaseFound -> {
                     statusMessage.value = "No separate store purchase required."

@@ -1,6 +1,6 @@
-# BandPilot — IELTS Writing & Speaking AI Coach
+# Abend — IELTS Writing & Speaking AI Coach
 
-BandPilot is a Jetpack Compose Android application (`com.bandpilot.app`) paired with a TypeScript/Node **Backend-for-Frontend (`backend/`)** that manages multi-factor authentication (Email + Phone OTP / Google OAuth), persistent user accounts & session restoration, IELTS prompt delivery, band progression, digital awards, and Gemini AI grading.
+Abend (package identifier `com.bandpilot.app`, preserved for Play Store continuity) is a Jetpack Compose Android application paired with a TypeScript/Node **Backend-for-Frontend (`backend/`)** that manages mutually exclusive authentication (Email, Google OAuth, or Phone OTP), post-sign-in account recovery linking, persistent user accounts & session restoration, IELTS prompt delivery, band progression, digital awards, and Gemini AI grading.
 
 ## Repository Structure
 

@@ -20,10 +20,10 @@ import com.bandpilot.app.audio.NoOpSoundFeedback
 import com.bandpilot.app.audio.SoundFeedback
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Indigo500,
+    primary = FitnessLimeDark,
     onPrimary = Color.Black,
-    primaryContainer = Indigo500.copy(alpha = 0.16f),
-    onPrimaryContainer = Indigo400,
+    primaryContainer = FitnessLimeDark.copy(alpha = 0.14f),
+    onPrimaryContainer = FitnessDockLimeDark,
     secondary = Sky400,
     onSecondary = Color.Black,
     secondaryContainer = DarkSurfaceElevated,
@@ -52,10 +52,10 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Indigo800,
+    primary = FitnessGreenLight,
     onPrimary = Color.White,
-    primaryContainer = Indigo800.copy(alpha = 0.10f),
-    onPrimaryContainer = Indigo800,
+    primaryContainer = FitnessGreenLight.copy(alpha = 0.12f),
+    onPrimaryContainer = FitnessGreenLight,
     secondary = Sky600,
     onSecondary = Color.White,
     secondaryContainer = LightSurfaceElevated,
@@ -111,7 +111,22 @@ data class IeltsExtendedColors(
     val awardBronzeDeep: Color = AwardBronzeDeep,
     val awardLockedBezel: Color = AwardLockedBezel,
     val awardLockedBody: Color = AwardLockedBody,
-    val awardLockedWell: Color = AwardLockedWell
+    val awardLockedWell: Color = AwardLockedWell,
+    val authCardSurface: Color = AuthCardDark,
+    val authTrackSurface: Color = AuthTrackDark,
+    val authThumbSurface: Color = AuthThumbDark,
+    val tactileButtonSurface: Color = TactileButtonDark,
+    val tactileButtonContent: Color = FitnessDockLimeDark,
+    val secondaryButtonSurface: Color = TactileButtonDark,
+    val secondaryButtonContent: Color = DarkTextPrimary,
+    val progressTrackSurface: Color = DarkBg,
+    val switchCheckedTrack: Color = SwitchTrackDark,
+    val switchCheckedThumb: Color = EmeraldDark,
+    val switchUncheckedTrack: Color = DarkSurfaceElevated,
+    val switchUncheckedThumb: Color = DarkTextSecondary,
+    val neutralIconBox: Color = NeutralIconBoxDark,
+    val accentWellSurface: Color = DarkBg,
+    val authAccent: Color = FitnessLimeDark
 )
 
 private val DarkIeltsColors = IeltsExtendedColors(
@@ -124,12 +139,27 @@ private val DarkIeltsColors = IeltsExtendedColors(
     highlightVocabBg = EmeraldDark.copy(alpha = 0.14f),
     highlightCohesionBg = AmberDark.copy(alpha = 0.14f),
     highlightGrammarBg = RoseDark.copy(alpha = 0.16f),
-    highlightAiRewriteBg = Indigo500.copy(alpha = 0.16f),
+    highlightAiRewriteBg = FitnessLimeDark.copy(alpha = 0.14f),
     activityPink = FitnessCrimsonDark,
     dockActiveLime = FitnessDockLimeDark,
     fogCard = DarkFogCard,
     fogMistTop = DarkFogMistTop,
-    fogMistBottom = DarkFogMistBottom
+    fogMistBottom = DarkFogMistBottom,
+    authCardSurface = AuthCardDark,
+    authTrackSurface = AuthTrackDark,
+    authThumbSurface = AuthThumbDark,
+    tactileButtonSurface = TactileButtonDark,
+    tactileButtonContent = FitnessDockLimeDark,
+    secondaryButtonSurface = TactileButtonDark,
+    secondaryButtonContent = DarkTextPrimary,
+    progressTrackSurface = DarkBg,
+    switchCheckedTrack = SwitchTrackDark,
+    switchCheckedThumb = EmeraldDark,
+    switchUncheckedTrack = DarkSurfaceElevated,
+    switchUncheckedThumb = DarkTextSecondary,
+    neutralIconBox = NeutralIconBoxDark,
+    accentWellSurface = DarkBg,
+    authAccent = FitnessLimeDark
 )
 
 private val LightIeltsColors = IeltsExtendedColors(
@@ -142,12 +172,27 @@ private val LightIeltsColors = IeltsExtendedColors(
     highlightVocabBg = EmeraldLight.copy(alpha = 0.12f),
     highlightCohesionBg = AmberLight.copy(alpha = 0.12f),
     highlightGrammarBg = RoseLight.copy(alpha = 0.12f),
-    highlightAiRewriteBg = Indigo800.copy(alpha = 0.12f),
+    highlightAiRewriteBg = FitnessGreenLight.copy(alpha = 0.12f),
     activityPink = FitnessCrimsonLight,
     dockActiveLime = FitnessGreenLight,
     fogCard = LightFogCard,
     fogMistTop = LightFogMistTop,
-    fogMistBottom = LightFogMistBottom
+    fogMistBottom = LightFogMistBottom,
+    authCardSurface = AuthCardLight,
+    authTrackSurface = AuthTrackLight,
+    authThumbSurface = AuthThumbLight,
+    tactileButtonSurface = TactileButtonLight,
+    tactileButtonContent = Color.White,
+    secondaryButtonSurface = LightSurfaceElevated,
+    secondaryButtonContent = LightTextPrimary,
+    progressTrackSurface = LightSurfaceElevated,
+    switchCheckedTrack = SwitchTrackLight,
+    switchCheckedThumb = Color.White,
+    switchUncheckedTrack = LightBorder,
+    switchUncheckedThumb = Color.White,
+    neutralIconBox = NeutralIconBoxLight,
+    accentWellSurface = EmeraldLight.copy(alpha = 0.14f),
+    authAccent = EmeraldLight
 )
 
 val LocalIeltsColors = staticCompositionLocalOf { DarkIeltsColors }
@@ -188,11 +233,13 @@ fun BandPilotTheme(
         }
     }
 
+    val overscrollFactory = rememberSnappyBounceOverscrollFactory()
+
     CompositionLocalProvider(
         LocalIeltsColors provides extendedColors,
         LocalBandPilotWindowSpec provides windowSpec,
         LocalSoundFeedback provides soundFeedback,
-        LocalOverscrollFactory provides null
+        LocalOverscrollFactory provides overscrollFactory
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

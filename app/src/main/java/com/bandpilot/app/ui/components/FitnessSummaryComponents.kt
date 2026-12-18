@@ -2598,10 +2598,18 @@ fun FitnessFloatingBottomDock(
     val colorScheme = MaterialTheme.colorScheme
     val ieltsColors = MaterialTheme.ieltsColors
     val isDark = colorScheme.background.luminance() < 0.5f
-    val dockContainerTint = colorScheme.background.copy(alpha = if (isDark) 0.36f else 0.56f)
-    val activeButtonBg = colorScheme.background
+    val dockContainerTint = if (isDark) {
+        colorScheme.background.copy(alpha = 0.34f)
+    } else {
+        Color.White.copy(alpha = 0.68f)
+    }
+    val activeButtonBg = if (isDark) {
+        Color.Black
+    } else {
+        Color.White
+    }
     val activeLime = ieltsColors.dockActiveLime
-    val inactiveTint = colorScheme.onBackground.copy(alpha = if (isDark) 0.78f else 0.70f)
+    val inactiveTint = colorScheme.onBackground.copy(alpha = if (isDark) 0.78f else 0.68f)
     val profileBitmap = rememberProfileAvatarBitmap(profilePhotoPath)
 
     val tabs = FitnessDockTab.entries
@@ -2611,7 +2619,7 @@ fun FitnessFloatingBottomDock(
     val slidePosition = remember { Animatable(selectedIndex.toFloat()) }
     var isDragging by remember { mutableStateOf(false) }
     var trackWidthPx by remember { mutableIntStateOf(0) }
-    var dockPositionInRoot by remember { mutableStateOf<Offset?>(null) }
+    val dockPositionHolder = remember { object { var value: Offset? = null } }
     var lastHapticTabIndex by remember { mutableIntStateOf(selectedIndex) }
 
     val focusedIndex by remember {
@@ -2648,37 +2656,20 @@ fun FitnessFloatingBottomDock(
     val compactFractionState = androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (isCompact) 1f else 0f,
         animationSpec = spring(
-            dampingRatio = 0.96f,
-            stiffness = 175f
+            dampingRatio = 0.94f,
+            stiffness = 220f
         ),
         label = "dock_scroll_compact"
     )
-    val compactFraction = compactFractionState.value
-    val dockPadding = androidx.compose.ui.unit.lerp(windowSpec.dockInnerPadding, 3.dp, compactFraction)
-    val itemHeight = androidx.compose.ui.unit.lerp(
-        windowSpec.dockItemHeight,
-        if (windowSpec.isCompact) 40.dp else 48.dp,
-        compactFraction
-    )
-    val outerHorizontalPadding = androidx.compose.ui.unit.lerp(
-        if (windowSpec.isCompact) 16.dp else windowSpec.horizontalPadding,
-        if (windowSpec.isCompact) 46.dp else windowSpec.horizontalPadding + 28.dp,
-        compactFraction
-    )
-    val outerVerticalPadding = androidx.compose.ui.unit.lerp(
-        windowSpec.dockOuterVerticalPadding,
-        6.dp,
-        compactFraction
-    )
-    val maxDockWidth = if (windowSpec.dockMaxWidth != Dp.Unspecified) {
-        androidx.compose.ui.unit.lerp(
-            windowSpec.dockMaxWidth,
-            windowSpec.dockMaxWidth * 0.80f,
-            compactFraction
-        )
-    } else {
-        Dp.Unspecified
-    }
+    // Keep layout dimensions constant so scrolling never triggers dock recomposition,
+    // relayout, or AGSL LiquidGlassShaderCache rebuilds; shrink smoothly on the GPU.
+    val dockPadding = windowSpec.dockInnerPadding
+    val itemHeight = windowSpec.dockItemHeight
+    val outerHorizontalPadding = if (windowSpec.isCompact) 16.dp else windowSpec.horizontalPadding
+    val outerVerticalPadding = windowSpec.dockOuterVerticalPadding
+    val maxDockWidth = windowSpec.dockMaxWidth
+    val targetCompactScaleX = if (windowSpec.isCompact) 0.85f else 0.88f
+    val targetCompactScaleY = if (windowSpec.isCompact) 0.78f else 0.82f
     val dockShape = CircleShape
     val thumbShape = CircleShape
     val glassFillBrush = remember(isDark) {
@@ -2732,7 +2723,15 @@ fun FitnessFloatingBottomDock(
                 }
                 .fillMaxWidth()
                 .onGloballyPositioned { coords ->
-                    dockPositionInRoot = coords.positionInRoot()
+                    dockPositionHolder.value = coords.positionInRoot()
+                }
+                .graphicsLayer {
+                    val f = compactFractionState.value
+                    val sx = 1f - (1f - targetCompactScaleX) * f
+                    val sy = 1f - (1f - targetCompactScaleY) * f
+                    scaleX = sx
+                    scaleY = sy
+                    translationY = (size.height * (1f - sy) * 0.5f) + (4.dp.toPx() * f)
                 }
                 .clip(dockShape)
         ) {
@@ -2769,7 +2768,7 @@ fun FitnessFloatingBottomDock(
                             }
                         }
                         .drawBehind {
-                            val dockOrigin = dockPositionInRoot ?: return@drawBehind
+                            val dockOrigin = dockPositionHolder.value ?: return@drawBehind
                             val relative = dockOrigin - backdropOriginProvider()
                             // 1:1 true spatial coordinate mapping so interior text & rings align across the glass border
                             translate(left = -relative.x, top = -relative.y) {
@@ -2782,6 +2781,7 @@ fun FitnessFloatingBottomDock(
             Spacer(
                 modifier = Modifier
                     .matchParentSize()
+                    .background(dockContainerTint)
                     .background(brush = glassFillBrush)
             )
 
@@ -2896,7 +2896,18 @@ fun FitnessFloatingBottomDock(
                                 scaleY = lensScale
                             }
                             .clip(thumbShape)
-                            .background(activeButtonBg.copy(alpha = if (isDark) 0.86f else 0.90f))
+                            .background(activeButtonBg.copy(alpha = if (isDark) 0.88f else 0.96f))
+                            .then(
+                                if (isDark) {
+                                    Modifier
+                                } else {
+                                    Modifier.border(
+                                        width = 0.75.dp,
+                                        color = colorScheme.onBackground.copy(alpha = 0.10f),
+                                        shape = thumbShape
+                                    )
+                                }
+                            )
                     )
                 }
 
@@ -2932,11 +2943,6 @@ fun FitnessFloatingBottomDock(
                             contentAlignment = Alignment.Center
                         ) {
                             Box(
-                                modifier = Modifier.graphicsLayer {
-                                    val itemScale = 1f - 0.16f * compactFractionState.value
-                                    scaleX = itemScale
-                                    scaleY = itemScale
-                                },
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (tab == FitnessDockTab.PROFILE && profileBitmap != null) {
@@ -3089,17 +3095,30 @@ fun FitnessFloatingBottomDock(
                         )
 
                         // Continuous vertical Fresnel rim: overhead ridge -> quiet 9/3 o'clock poles -> floor bounce
-                        val verticalFresnelRimBrush = Brush.verticalGradient(
-                            colorStops = arrayOf(
-                                0.00f to Color.White.copy(alpha = if (isDark) 0.44f else 0.86f),
-                                0.24f to Color.White.copy(alpha = if (isDark) 0.14f else 0.34f),
-                                0.50f to Color.White.copy(alpha = if (isDark) 0.06f else 0.16f),
-                                0.78f to Color.White.copy(alpha = if (isDark) 0.12f else 0.28f),
-                                1.00f to Color.White.copy(alpha = if (isDark) 0.28f else 0.60f)
-                            ),
-                            startY = 0f,
-                            endY = size.height
-                        )
+                        val verticalFresnelRimBrush = if (isDark) {
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.00f to Color.White.copy(alpha = 0.44f),
+                                    0.24f to Color.White.copy(alpha = 0.14f),
+                                    0.50f to Color.White.copy(alpha = 0.06f),
+                                    0.78f to Color.White.copy(alpha = 0.12f),
+                                    1.00f to Color.White.copy(alpha = 0.28f)
+                                ),
+                                startY = 0f,
+                                endY = size.height
+                            )
+                        } else {
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.00f to Color.White.copy(alpha = 0.92f),
+                                    0.32f to colorScheme.onBackground.copy(alpha = 0.10f),
+                                    0.70f to colorScheme.onBackground.copy(alpha = 0.12f),
+                                    1.00f to colorScheme.onBackground.copy(alpha = 0.18f)
+                                ),
+                                startY = 0f,
+                                endY = size.height
+                            )
+                        }
 
                         // Directional circular shoulder glints anchored at true cap radius R = height / 2
                         val topLeftShoulderGlint = Brush.radialGradient(

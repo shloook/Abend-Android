@@ -264,7 +264,7 @@ fun ReportScreen(
                     start = windowSpec.horizontalPadding,
                     end = windowSpec.horizontalPadding,
                     top = 8.dp,
-                    bottom = innerPadding.calculateBottomPadding() + 28.dp
+                    bottom = innerPadding.calculateBottomPadding() + 16.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(windowSpec.sectionSpacing)
             ) {
